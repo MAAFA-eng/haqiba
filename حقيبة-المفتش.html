@@ -167,14 +167,14 @@ const LOCAL=true;
 const S={profile:{},teachers:[],schools:[],events:[],docs:[]};
 const KIND={t:'teachers',s:'schools',e:'events',d:'docs'};
 let col=null;const wq={};
-function cache(){try{localStorage.setItem('hqiba',JSON.stringify(S))}catch(e){}}
+function cache(){try{localStorage.setItem(LOCAL&&typeof dataKey==='function'?dataKey():'hqiba',JSON.stringify(S))}catch(e){}}
 function remote(key,val){if(!col)return;wq[key]=(wq[key]||Promise.resolve()).then(()=>val===null?col.doc(key).delete():col.doc(key).set(val)).catch(e=>{toast(e&&e.code==='quota_exceeded'?'امتلأت مساحة الحفظ: احذف بعض الوثائق القديمة':'تعذّر الحفظ على الخادم، البيانات محفوظة على هذا الجهاز')})}
 function save(k,item){item._u=Date.now();markPend(k+'-'+item.id);const arr=S[KIND[k]];const i=arr.findIndex(x=>x.id===item.id);if(i<0)arr.push(item);else arr[i]=item;cache();remote(k+'-'+item.id,{k,v:item})}
 function del(k,id){markPend(k+'-'+id,Date.now()+1);S[KIND[k]]=S[KIND[k]].filter(x=>x.id!==id);cache();remote(k+'-'+id,null)}
 function saveProfile(){S.profile._u=Date.now();markPend('profile');cache();remote('profile',{k:'p',v:S.profile})}
 function setSync(m){$('#sync').textContent=m}
 async function initStore(){
- try{const c=JSON.parse(localStorage.getItem('hqiba')||'null');if(c)Object.assign(S,c)}catch(e){}
+ if(!LOCAL)try{const c=JSON.parse(localStorage.getItem('hqiba')||'null');if(c)Object.assign(S,c)}catch(e){}
  render();
  if(LOCAL||!(window.claude&&window.claude.use)){setSync('محفوظ على هذا الحاسوب');return}
  const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]).catch(()=>[null,null]);
@@ -666,7 +666,7 @@ function bulkGo(){const isT=regTab==='teachers';const lines=$('#bk').value.split
 
 /* ---------- settings ---------- */
 const PF=[['name','الاسم واللقب'],['title','الصفة (مثال: مفتش التربية الوطنية)'],['subject','المادة / التخصص (مثال: التربية البدنية والرياضية)'],['level','الطور','lv'],['circ','رقم المقاطعة'],['wilaya','ولاية الإقامة / المقر'],['city','مدينة تحرير الوثائق (حرر بـ)'],['dirWilaya','مديرية التربية المرسل إليها (الولاية)'],['wilayas','الولايات المشمولة بالمقاطعة']];
-function rSet(){const p=P();
+function rSet(){const p=P();setTimeout(()=>{if(LOCAL&&CL.admin)admLoad()},0);
  $('#v-settings').innerHTML=`<div class="grid2"><div><h2>الملف الشخصي</h2><p class="muted" style="margin:4px 0 14px">تُستعمل هذه البيانات في رأس كل الوثائق وتوقيعها.</p>
  <form id="pf" class="fg">${PF.map(([k,l,t])=>`<label class="f ${k==='wilayas'?'w':''}">${l}${t==='lv'?`<select name="${k}">${['الثانوي','المتوسط','الابتدائي'].map(s=>`<option ${p[k]===s?'selected':''}>${s}</option>`).join('')}</select>`:`<input name="${k}" value="${esc(p[k]||'')}">`}</label>`).join('')}
  <label class="f">آخر رقم إرسال مستعمل هذه السنة<input name="seq" type="number" value="${esc(p.seqYear==new Date().getFullYear()?p.seq||0:0)}"></label>
@@ -677,7 +677,7 @@ function rSet(){const p=P();
  <p class="muted" style="margin:0 0 10px">يحتوي الملف على: ${S.teachers.length} أستاذ، ${S.schools.length} مؤسسة، ${S.events.length} موعد، ${S.docs.length} وثيقة، والملف الشخصي وبيانات الدخول.</p>
  <div class="row"><button class="btn p" data-a="backup">حفظ قاعدة البيانات في ملف</button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">فتح قاعدة بيانات من ملف<input type="file" id="restore" accept=".json,application/json" style="display:none"></label></div></div>
  ${LOCAL?cloudHTML():''}
- <h3 style="margin-top:26px">بيانات الدخول</h3><form id="cpf" class="fg" onsubmit="return false" style="margin-top:8px"><label class="f">اسم المستخدم<input name="u" value="${esc(p.auth?.u||'')}" autocomplete="username"></label><label class="f">كلمة السر الحالية<input name="old" type="password" autocomplete="current-password"></label><label class="f">كلمة السر الجديدة<input name="p" type="password" autocomplete="new-password"></label><div style="align-self:end;margin-bottom:10px"><button class="btn" data-a="chpw" type="button">تغيير</button></div></form>
+ ${LOCAL?acctHTML():''}${LOCAL?'':`<h3 style="margin-top:26px">بيانات الدخول</h3>`}<form id="cpf" ${LOCAL?'style="display:none"':''} class="fg" onsubmit="return false" style="margin-top:8px"><label class="f">اسم المستخدم<input name="u" value="${esc(p.auth?.u||'')}" autocomplete="username"></label><label class="f">كلمة السر الحالية<input name="old" type="password" autocomplete="current-password"></label><label class="f">كلمة السر الجديدة<input name="p" type="password" autocomplete="new-password"></label><div style="align-self:end;margin-bottom:10px"><button class="btn" data-a="chpw" type="button">تغيير</button></div></form>
  <h3 style="margin-top:26px">الإصدار</h3>${LOCAL&&location.protocol==='https:'?'<p><a class="btn" style="display:inline-block;text-decoration:none" href="حقيبة-المفتش.html" download="حقيبة-المفتش.html">تنزيل نسخة الحاسوب (ملف يعمل دون إنترنت)</a></p>':''}<p class="muted">حقيبة المفتش — الإصدار ${APP_VERSION}${LOCAL&&UPDATE_URL?' · <button class="btn s" type="button" data-a="chkupd">البحث عن تحديث</button>':''}</p>
  <h3 style="margin-top:26px">طريقة الطباعة</h3><p class="muted">${LOCAL?'«طباعة / حفظ PDF» يفتح نافذة الطباعة: اختر الطابعة، أو اختر «حفظ بتنسيق PDF» للحصول على ملف PDF.':'«تنزيل PDF» يعطي وثيقة A4 جاهزة للطباعة مباشرة.'} «تنزيل Word» يعطي ملفا قابلا للتعديل يُفتح في Microsoft Word. ${LOCAL?'':'«ملف للطباعة» يُفتح في المتصفح ويطلب الطباعة تلقائيا.'}</p></div></div>`;
  $('#pf').onsubmit=e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));const seq=+o.seq||0;delete o.seq;Object.assign(S.profile,o,{seq,seqYear:new Date().getFullYear()});saveProfile();toast('تم حفظ الملف الشخصي');render()};
@@ -693,6 +693,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  switch(a){
  case 'close':closeM();break;
  case 'logout':logout();break;
+ case 'aup':showAuth('signup');break;
+ case 'asignin':showAuth('signin');break;
+ case 'areset':showAuth('reset');break;
+ case 'asignout':signOutDevice();break;
+ case 'arecheck':{b.disabled=true;try{(await checkApproval())?enterApp():($('#lerr').textContent='لم يُصرَّح لحسابك بعد.')}catch(x){$('#lerr').textContent=authMsg(String(x.message||x))}b.disabled=false;break}
+ case 'apwmail':try{await sendReset(CL.email);toast('أُرسل رابط تغيير كلمة السر إلى بريدك')}catch(x){toast(authMsg(String(x.message||x)))}break;
+ case 'admadd':{const f=$('#admf');const e=em(f.e.value),n=f.n.value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast('بريد غير صالح');break}b.disabled=true;try{await admPut(e,n);toast('صُرّح لـ '+e);admLoad()}catch(x){toast('تعذّر: '+x.message)}b.disabled=false;break}
+ case 'admdel':if(!b.dataset.c){b.dataset.c=1;b.textContent='تأكيد السحب؟';break}try{await admDel(b.dataset.e);toast('سُحب التصريح');admLoad()}catch(x){toast('تعذّر: '+x.message)}break;
  case 'updx':$('#upd').style.display='none';break;
  case 'swgo':if(window.__sw)window.__sw.postMessage('SKIP_WAITING');break;
  case 'chkupd':checkUpdate(true);break;
@@ -760,16 +768,15 @@ function parseLink(s){s=String(s||'').trim();if(!s)return null;try{const o=JSON.
  const m=s.split(/[|\s]+/);if(m.length===2&&/^AIza/.test(m[0]))return{k:m[0],p:m[1]};return null}
 const makeLink=c=>btoa(JSON.stringify({k:c.k,p:c.p}));
 let CL=lsGet('hqiba-cloud',{});if(!CL.cfg&&CLOUD_DEFAULT)CL.cfg=parseLink(CLOUD_DEFAULT);
-let pend=lsGet('hqiba-pend',{});
+let pend={};
 function clSave(){lsSet('hqiba-cloud',CL)}
-function markPend(key,v){if(typeof LOCAL!=='undefined'&&!LOCAL)return;pend[key]=v||1;lsSet('hqiba-pend',pend);schedPush()}
+function markPend(key,v){if(typeof LOCAL!=='undefined'&&!LOCAL)return;pend[key]=v||1;lsSet(pendKey(),pend);schedPush()}
 let pushT;function schedPush(){if(!CL.uid)return;clearTimeout(pushT);pushT=setTimeout(()=>cloudSync(true),2500)}
 async function fb(url,opt){const r=await fetch(url,opt);const j=await r.json().catch(()=>({}));if(!r.ok){const m=j&&j.error&&(j.error.message||j.error.status)||String(r.status);throw new Error(r.status===401||r.status===403&&/PERMISSION|UNAUTH/.test(m)?'AUTH:'+m:m)}return j}
 const AUTHERR={EMAIL_EXISTS:'هذا البريد مسجّل من قبل، اضغط «دخول»',EMAIL_NOT_FOUND:'البريد غير مسجّل، اضغط «إنشاء حساب»',INVALID_PASSWORD:'كلمة السر غير صحيحة',INVALID_LOGIN_CREDENTIALS:'البريد أو كلمة السر غير صحيحة',INVALID_EMAIL:'البريد غير صالح',OPERATION_NOT_ALLOWED:'المزامنة غير مفعّلة بعد في الخادم (Email/Password)',CONFIGURATION_NOT_FOUND:'المزامنة غير مفعّلة بعد في الخادم (Authentication)',TOO_MANY_ATTEMPTS_TRY_LATER:'محاولات كثيرة، أعد بعد قليل'};
 const authMsg=m=>{for(const k in AUTHERR)if(String(m).includes(k))return AUTHERR[k];if(/WEAK_PASSWORD/.test(m))return 'كلمة السر 6 أحرف على الأقل';if(/API key|API_KEY/.test(m))return 'رمز الربط غير صحيح';return /Failed to fetch|NetworkError|Load failed/.test(m)?'لا يوجد اتصال بالإنترنت':'خطأ: '+m};
 async function clAuth(email,pw,signup){const j=await fb(`https://identitytoolkit.googleapis.com/v1/accounts:${signup?'signUp':'signInWithPassword'}?key=${encodeURIComponent(CL.cfg.k)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw,returnSecureToken:true})});
- Object.assign(CL,{email:j.email,uid:j.localId,tok:j.idToken,rt:j.refreshToken,exp:Date.now()+(+j.expiresIn-120)*1000,last:0});clSave();
- for(const k in KIND)for(const it of S[KIND[k]])pend[k+'-'+it.id]=pend[k+'-'+it.id]||1;if(Object.keys(S.profile).length)pend.profile=pend.profile||1;lsSet('hqiba-pend',pend)}
+ if(CL.lastUid!==j.localId)CL.last=0;Object.assign(CL,{email:j.email,uid:j.localId,lastUid:j.localId,tok:j.idToken,rt:j.refreshToken,exp:Date.now()+(+j.expiresIn-120)*1000});clSave();return j}
 async function token(){if(CL.tok&&Date.now()<CL.exp)return CL.tok;const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(CL.cfg.k),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(CL.rt||'')});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('AUTH');CL.tok=j.id_token;CL.rt=j.refresh_token;CL.exp=Date.now()+(+j.expires_in-120)*1000;clSave();return CL.tok}
 const fsBase=()=>`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(CL.cfg.p)}/databases/(default)/documents/users/${CL.uid}`;
 function localGet(key){if(key==='profile')return Object.keys(S.profile).length?S.profile:null;const i=key.indexOf('-'),k=key.slice(0,i),id=key.slice(i+1);return KIND[k]?S[KIND[k]].find(x=>x.id===id):null}
@@ -785,7 +792,7 @@ async function cloudPull(t){const since=Math.max(0,(CL.last||0)-600000);
 async function cloudPush(t){for(const key of Object.keys(pend)){const it=localGet(key);const u=it?(it._u||Date.now()):(+pend[key]>1?+pend[key]:Date.now());
   const fields={u:{integerValue:String(u)},d:{booleanValue:!it},v:{stringValue:it?JSON.stringify(it):''}};
   await fb(fsBase()+'/items/'+encodeURIComponent(key),{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({fields})});
-  delete pend[key];lsSet('hqiba-pend',pend)}}
+  delete pend[key];lsSet(pendKey(),pend)}}
 let clBusy=false;
 async function cloudSync(pushOnly){if(!CL.uid||!CL.cfg||clBusy)return;if(!navigator.onLine){setSync('غير متصل بالإنترنت · محفوظ على الجهاز');return}clBusy=true;if(!pushOnly)setSync('جارٍ المزامنة…');
  try{const t=await token();if(!pushOnly)await cloudPull(t);await cloudPush(t);CL.at=Date.now();clSave();const d=new Date();setSync('متزامن ✓ '+pad(d.getHours())+':'+pad(d.getMinutes()))}
@@ -797,7 +804,57 @@ function cloudHTML(){const fmt=t=>{const d=new Date(t);return fd(ymd(d))+' '+pad
  let h='<h3 style="margin-top:26px">المزامنة بين الحاسوب والهاتف</h3>';
  if(!CL.cfg)return h+`<p class="muted" style="margin:4px 0 8px">اربط البرنامج بقاعدة بيانات Firebase مجانية لتظهر بياناتك نفسها على الحاسوب والهاتف. الصق هنا «رمز الربط» أو إعدادات firebaseConfig (راجع ملف إعداد-المزامنة.txt).</p><textarea id="cllink" rows="3" style="direction:ltr"></textarea><div class="row" style="margin-top:8px"><button class="btn p" type="button" data-a="clcfg">حفظ رمز الربط</button></div>`;
  if(!CL.uid)return h+`<p class="muted" style="margin:4px 0 8px">ادخل بحسابك للمزامنة، أو أنشئ حسابا أول مرة (بريد إلكتروني وكلمة سر من 6 أحرف على الأقل). استعمل نفس الحساب على الحاسوب والهاتف.</p><form id="clf" class="fg" onsubmit="return false"><label class="f">البريد الإلكتروني<input name="e" type="email" autocomplete="email" style="direction:ltr"></label><label class="f">كلمة السر<input name="p" type="password" autocomplete="current-password"></label></form><div class="lerr" id="clerr"></div><div class="row"><button class="btn p" type="button" data-a="clin">دخول</button><button class="btn" type="button" data-a="clup">إنشاء حساب</button><span class="sp"></span><button class="btn s" type="button" data-a="clreset">تغيير رمز الربط</button></div><p class="muted" style="margin-top:10px">رمز الربط لمشاركته مع زملائك: <code style="direction:ltr;display:inline-block">${esc(makeLink(CL.cfg))}</code></p>`;
- return h+`<div class="card"><p style="margin:0 0 6px">متصل بحساب: <b style="direction:ltr;display:inline-block">${esc(CL.email||'')}</b></p><p class="muted" style="margin:0 0 10px">آخر مزامنة: ${CL.at?fmt(CL.at):'—'} · تغييرات تنتظر الإرسال: ${Object.keys(pend).length}</p><div class="row"><button class="btn p" type="button" data-a="clsync">مزامنة الآن</button><button class="btn" type="button" data-a="clout">قطع الاتصال</button></div><p class="muted" style="margin:10px 0 0">تتم المزامنة تلقائيا عند فتح البرنامج وبعد كل تعديل عند توفر الإنترنت. بدون إنترنت يعمل البرنامج عاديا وتُرسل التغييرات لاحقا.</p></div>`}
+ return h+`<div class="card"><p style="margin:0 0 6px">متصل بحساب: <b style="direction:ltr;display:inline-block">${esc(CL.email||'')}</b></p><p class="muted" style="margin:0 0 10px">آخر مزامنة: ${CL.at?fmt(CL.at):'—'} · تغييرات تنتظر الإرسال: ${Object.keys(pend).length}</p><div class="row"><button class="btn p" type="button" data-a="clsync">مزامنة الآن</button></div><p class="muted" style="margin:10px 0 0">تتم المزامنة تلقائيا عند فتح البرنامج وبعد كل تعديل عند توفر الإنترنت. بدون إنترنت يعمل البرنامج عاديا وتُرسل التغييرات لاحقا.</p></div>`}
+
+
+/* ---------- approved accounts (standalone) ---------- */
+const dataKey=()=>'hqiba'+(CL.uid?':'+CL.uid:'');
+const pendKey=()=>'hqiba-pend'+(CL.uid?':'+CL.uid:'');
+const em=x=>String(x||'').trim().toLowerCase();
+const fsRoot=()=>`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(CL.cfg.p)}/databases/(default)/documents`;
+async function fsGet(path,t){const r=await fetch(fsRoot()+'/'+path,{headers:{Authorization:'Bearer '+t}});if(r.status===404)return null;const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.status)||String(r.status));return j}
+async function checkApproval(){const t=await token();const e=em(CL.email);let admin=false,ok=false;
+ try{admin=!!await fsGet('admins/'+encodeURIComponent(e),t)}catch(x){if(!/PERMISSION/.test(x.message))throw x}
+ ok=admin;if(!ok)try{ok=!!await fsGet('allowed/'+encodeURIComponent(e),t)}catch(x){if(!/PERMISSION/.test(x.message))throw x}
+ CL.acc=CL.acc||{};CL.acc[e]=Object.assign(CL.acc[e]||{},{ok,admin,at:Date.now()});CL.admin=admin;clSave();return ok}
+function loadUser(){Object.assign(S,{profile:{},teachers:[],schools:[],events:[],docs:[]});
+ let d=lsGet(dataKey(),null);if(!d&&!CL.legacy){d=lsGet('hqiba',null);CL.legacy=CL.uid;clSave()}
+ if(d)Object.assign(S,d);const p=lsGet(pendKey(),null);pend=p||{};
+ if(!p){for(const k in KIND)for(const it of S[KIND[k]])pend[k+'-'+it.id]=1;if(Object.keys(S.profile).length)pend.profile=1;lsSet(pendKey(),pend)}cache()}
+async function rememberPw(email,pw){CL.acc=CL.acc||{};const e=em(email);const a=CL.acc[e]||{};a.salt=a.salt||uid()+uid();a.ph=await hashPw(pw,a.salt);a.uid=CL.uid;a.rt=CL.rt;CL.acc[e]=a;clSave()}
+function enterApp(){try{sessionStorage.setItem('hq-un','1')}catch(e){}unlock();
+ if(navigator.onLine)checkApproval().then(ok=>{if(!ok)lockOut()}).catch(()=>{})}
+function lockOut(){try{sessionStorage.removeItem('hq-un')}catch(e){}$('#lock').classList.remove('off');showAuth('pending')}
+const lnk=(a,t)=>`<button class="btn s" type="button" data-a="${a}" style="border:0;background:none;color:var(--g)">${t}</button>`;
+function showAuth(mode){lockMode=mode;const f=$('#lockf');
+ if(!CL.cfg){f.innerHTML='<p class="lerr">إعدادات الخادم غير موجودة في هذه النسخة.</p>';return}
+ if(mode==='signin'){f.innerHTML=`<p class="muted" style="text-align:center">البرنامج مخصص للمفتشين المصرَّح لهم. ادخل بحسابك.</p><form id="lk">${lin('e','البريد الإلكتروني','email','autocomplete="username" style="direction:ltr"')}${lin('p','كلمة السر','password','autocomplete="current-password"')}<div class="lerr" id="lerr"></div><button class="btn p" style="width:100%">دخول</button></form><div class="row" style="justify-content:space-between;margin-top:10px">${lnk('aup','طلب حساب جديد')}${lnk('areset','نسيت كلمة السر؟')}</div>`;
+  const fm=$('#lk');if(CL.email)fm.e.value=CL.email;
+  fm.onsubmit=async ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData(fm));const er=$('#lerr'),b=fm.querySelector('button');er.textContent='';b.disabled=true;
+   try{if(!navigator.onLine)throw new Error('offline');await clAuth(o.e.trim(),o.p,false);await rememberPw(o.e,o.p);loadUser();(await checkApproval())?enterApp():showAuth('pending')}
+   catch(x){const m=String(x.message||x);if(/offline|Failed to fetch|NetworkError|Load failed/.test(m)){const a=(CL.acc||{})[em(o.e)];
+     if(a&&a.ok&&a.ph&&await hashPw(o.p,a.salt)===a.ph){if(CL.lastUid!==a.uid)CL.last=0;Object.assign(CL,{email:o.e.trim(),uid:a.uid,lastUid:a.uid,rt:a.rt,tok:''});clSave();loadUser();enterApp();return}
+     er.textContent=a?'كلمة السر غير صحيحة':'أول دخول على هذا الجهاز يحتاج اتصالا بالإنترنت'}else er.textContent=authMsg(m)}
+   b.disabled=false}}
+ else if(mode==='signup'){f.innerHTML=`<p class="muted">أنشئ حسابك ببريدك الإلكتروني. لن تستطيع استعمال البرنامج إلا بعد أن يصرّح لك المسؤول.</p><form id="lk">${lin('e','البريد الإلكتروني','email','autocomplete="username" style="direction:ltr"')}${lin('p','كلمة السر (6 أحرف على الأقل)','password','autocomplete="new-password" minlength="6"')}${lin('p2','تأكيد كلمة السر','password','autocomplete="new-password"')}<div class="lerr" id="lerr"></div><button class="btn p" style="width:100%">إنشاء الحساب</button></form><p style="text-align:center;margin:10px 0 0">${lnk('asignin','لدي حساب: دخول')}</p>`;
+  const fm=$('#lk');fm.onsubmit=async ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData(fm));const er=$('#lerr'),b=fm.querySelector('button');if(o.p!==o.p2){er.textContent='كلمتا السر غير متطابقتين';return}b.disabled=true;er.textContent='';
+   try{await clAuth(o.e.trim(),o.p,true);await rememberPw(o.e,o.p);loadUser();(await checkApproval())?enterApp():showAuth('pending')}catch(x){er.textContent=authMsg(String(x.message||x))}b.disabled=false}}
+ else if(mode==='pending'){f.innerHTML=`<p><b>حسابك ينتظر تصريح المسؤول.</b></p><p class="muted">أرسل بريدك هذا إلى المسؤول عن البرنامج ليضيفه إلى قائمة المفتشين المصرَّح لهم، ثم اضغط «أعد التحقق»:</p><div class="code" style="font-size:17px;letter-spacing:0">${esc(CL.email||'')}</div><div class="lerr" id="lerr"></div><button class="btn p" style="width:100%" data-a="arecheck">أعد التحقق</button><p style="text-align:center;margin:10px 0 0">${lnk('asignout','الدخول بحساب آخر')}</p>`}
+ else if(mode==='reset'){f.innerHTML=`<p class="muted">أدخل بريدك، وسنرسل إليه رابطا لاختيار كلمة سر جديدة.</p><form id="lk">${lin('e','البريد الإلكتروني','email','style="direction:ltr"')}<div class="lerr" id="lerr"></div><button class="btn p" style="width:100%">إرسال الرابط</button></form><p style="text-align:center;margin:10px 0 0">${lnk('asignin','رجوع')}</p>`;
+  const fm=$('#lk');if(CL.email)fm.e.value=CL.email;fm.onsubmit=async ev=>{ev.preventDefault();const er=$('#lerr');try{await sendReset(fm.e.value.trim());er.style.color='var(--g)';er.textContent='أُرسل الرابط إلى بريدك (راجع أيضا البريد غير المرغوب فيه).'}catch(x){er.textContent=authMsg(String(x.message||x))}}}
+ const fi=f.querySelector('input');fi&&fi.focus()}
+async function sendReset(email){await fb('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key='+encodeURIComponent(CL.cfg.k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestType:'PASSWORD_RESET',email})})}
+function signOutDevice(){const keep={cfg:CL.cfg,acc:CL.acc,legacy:CL.legacy,email:CL.email};CL=keep;clSave();Object.assign(S,{profile:{},teachers:[],schools:[],events:[],docs:[]});pend={};try{sessionStorage.removeItem('hq-un')}catch(e){}$('#lock').classList.remove('off');showAuth('signin')}
+function gateCloud(){if(lockMode==='open')return;let ss=null;try{ss=sessionStorage.getItem('hq-un')}catch(e){}const a=CL.uid&&(CL.acc||{})[em(CL.email)];
+ if(ss&&a&&a.ok){loadUser();enterApp()}else if(!lockMode)showAuth('signin')}
+function acctHTML(){return `<h3 style="margin-top:26px">حسابك</h3><p>البريد: <b style="direction:ltr;display:inline-block">${esc(CL.email||'')}</b>${CL.admin?' · <b style="color:var(--g)">مسؤول</b>':''}</p><div class="row"><button class="btn" type="button" data-a="apwmail">تغيير كلمة السر (رابط إلى بريدي)</button><button class="btn d" type="button" data-a="asignout">تسجيل الخروج من هذا الجهاز</button></div>${CL.admin?'<h3 style="margin-top:26px">المفتشون المصرَّح لهم</h3><div id="adm"><p class="muted">جارٍ التحميل…</p></div>':''}`}
+async function admLoad(){const box=$('#adm');if(!box)return;try{const t=await token();const r=await fb(fsRoot()+'/allowed?pageSize=300',{headers:{Authorization:'Bearer '+t}});
+ const L=(r.documents||[]).map(d=>({e:decodeURIComponent(d.name.split('/').pop()),n:(d.fields&&d.fields.n&&d.fields.n.stringValue)||''})).sort((a,b)=>a.n.localeCompare(b.n,'ar'));
+ box.innerHTML=`<p class="muted" style="margin:0 0 8px">لا يستطيع استعمال البرنامج إلا من كان بريده في هذه القائمة. الحذف يوقف وصوله عند أول اتصال له بالإنترنت.</p><form id="admf" class="fg" onsubmit="return false"><label class="f">البريد الإلكتروني<input name="e" type="email" style="direction:ltr"></label><label class="f">اسم المفتش ومادته<input name="n"></label></form><button class="btn p" type="button" data-a="admadd">+ تصريح</button>
+ ${L.length?`<table class="t stack" style="margin-top:12px"><thead><tr><th>المفتش</th><th>البريد</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.n)}</td><td style="direction:ltr;text-align:right">${esc(x.e)}</td><td><button class="btn s d" type="button" data-a="admdel" data-e="${esc(x.e)}">سحب التصريح</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="margin-top:10px">لا أحد في القائمة بعد.</p>'}`}
+ catch(x){box.innerHTML='<p class="lerr">تعذّر تحميل القائمة: '+esc(String(x.message||x))+'</p>'}}
+async function admPut(e,n){const t=await token();await fb(fsRoot()+'/allowed/'+encodeURIComponent(em(e)),{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({fields:{n:{stringValue:n||''},at:{integerValue:String(Date.now())}}})})}
+async function admDel(e){const t=await token();const r=await fetch(fsRoot()+'/allowed/'+encodeURIComponent(e),{method:'DELETE',headers:{Authorization:'Bearer '+t}});if(!r.ok)throw new Error(String(r.status))}
 
 /* ---------- login ---------- */
 async function hashPw(pw,salt){const s=salt+'|'+pw;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let a=0x811c9dc5,b=5381;for(let r=0;r<3000;r++)for(const c of s+r){a=Math.imul(a^c.charCodeAt(0),16777619);b=Math.imul(b,33)^c.charCodeAt(0)}return 'f'+(a>>>0).toString(16)+(b>>>0).toString(16)}}
@@ -805,7 +862,7 @@ const normU=u=>String(u||'').trim().toLowerCase();
 function recCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let r='';const v=new Uint32Array(8);try{crypto.getRandomValues(v)}catch(e){for(let i=0;i<8;i++)v[i]=Math.random()*1e9}for(let i=0;i<8;i++)r+=A[v[i]%A.length];return r.slice(0,4)+'-'+r.slice(4)}
 let lockMode=null;
 function unlock(){$('#lock').classList.add('off');lockMode='open';try{sessionStorage.setItem('hq-un','1')}catch(e){}render();cloudSync()}
-function logout(){try{sessionStorage.removeItem('hq-un')}catch(e){}$('#lock').classList.remove('off');lockMode=null;showLock()}
+function logout(){try{sessionStorage.removeItem('hq-un')}catch(e){}$('#lock').classList.remove('off');lockMode=null;if(LOCAL){showAuth('signin');return}showLock()}
 const lin=(n,l,t='text',x='')=>`<label class="f">${l}<input name="${n}" type="${t}" ${x} required></label>`;
 async function setAuth(u,pw){const salt=uid()+uid();const rc=recCode();S.profile.auth={u:u.trim(),salt,h:await hashPw(pw,salt),rh:await hashPw(rc.replace('-',''),salt)};saveProfile();return rc}
 function showCode(rc,msg){lockMode='code';$('#lockf').innerHTML=`<p>${msg}</p><p class="muted">احتفظ برمز الاسترجاع هذا في مكان آمن (اكتبه في دفترك). ستحتاجه إذا نسيت كلمة السر:</p><div class="code">${rc}</div><button class="btn p" style="width:100%" data-a="unlock">دخول إلى البرنامج</button>`}
@@ -819,7 +876,7 @@ function showLock(mode){const a=P().auth;mode=mode||(a?'login':'create');if(lock
  const fi=f.querySelector('input');fi&&fi.focus()}
 const RESTORE_LINK=`<p style="text-align:center;margin:14px 0 0;font-size:14px"><label style="color:var(--g);cursor:pointer;text-decoration:underline">لديك قاعدة بيانات من حاسوب آخر؟ افتحها من ملف<input type="file" id="lrest" accept=".json,application/json" style="display:none"></label></p>`;
 function bindLockRestore(){const i=$('#lrest');if(i)i.onchange=async()=>{const n=await restoreFile(i.files[0]);if(n>=0){lockMode=null;showLock();render()}}}
-function gate(){if(lockMode==='open'||lockMode==='code')return;let s=null;try{s=sessionStorage.getItem('hq-un')}catch(e){}if(s&&P().auth)unlock();else showLock()}
+function gate(){if(LOCAL)return gateCloud();if(lockMode==='open'||lockMode==='code')return;let s=null;try{s=sessionStorage.getItem('hq-un')}catch(e){}if(s&&P().auth)unlock();else showLock()}
 $('#lockver').textContent='الإصدار '+APP_VERSION;
 go();initStore().finally(gate);setTimeout(gate,10000);
 if(LOCAL&&!swUpdates())setTimeout(()=>checkUpdate(false),4000);

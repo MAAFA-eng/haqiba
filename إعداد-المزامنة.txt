@@ -1,52 +1,66 @@
-إعداد المزامنة بين الحاسوب والهاتف (Firebase مجاني)
-=====================================================
-يُنجز مرة واحدة فقط (من طرفك أو من طرف المكلّف بتوزيع البرنامج). بعدها كل مفتش
-ينشئ حسابه الخاص (بريد + كلمة سر) من داخل البرنامج، وبياناته لا يراها أحد غيره.
+إعداد الخادم (Firebase) والتصريح للمفتشين
+==========================================
+البرنامج لا يُستعمل إلا بحساب مُصرَّح له: كل مفتش ينشئ حسابه (بريد + كلمة سر)،
+ثم لا يدخل إلا بعد أن يضيف المسؤول بريده إلى قائمة المصرَّح لهم.
+بيانات كل مفتش خاصة به وحده، ولا يراها حتى المسؤول.
 
-1) إنشاء المشروع
-   - ادخل إلى https://console.firebase.google.com بحساب Google.
-   - Create a project (إنشاء مشروع) ← اختر اسما مثل: haqibat-almoufattich
-   - يمكنك تعطيل Google Analytics، ثم Create.
+(أسماء الأزرار بين قوسين هي كما تظهر في Firebase باللغة الفرنسية.)
 
-2) تفعيل الدخول بالبريد وكلمة السر
-   - من القائمة: Build ← Authentication ← Get started
-   - Sign-in method ← Email/Password ← Enable ← Save
-   - (لا تفعّل Email link).
+1) تسجيل الدخول بالبريد — (تم)
+   Authentication ← Méthode de connexion ← Adresse e-mail/Mot de passe ← Activer.
 
-3) إنشاء قاعدة البيانات
-   - Build ← Firestore Database ← Create database
-   - اختر الموقع (مثلا europe-west1) ← Start in production mode ← Create.
+2) قاعدة البيانات — (تم)
+   Firestore Database ← Créer une base de données ← europe-west1 ← mode production.
 
-4) قواعد الحماية (أهم خطوة: تجعل بيانات كل مفتش خاصة به وحده)
-   - في Firestore افتح تبويب Rules، امسح ما فيه، والصق هذا النص كما هو، ثم Publish:
+3) قواعد الحماية (مهم: استبدل القواعد القديمة بهذه)
+   Firestore Database ← Règles ← امسح كل النص والصق هذا ← Publier:
 
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(myEmail()));
+    }
+    function isAllowed() {
+      return signedIn() && (isAdmin() || exists(/databases/$(database)/documents/allowed/$(myEmail())));
+    }
     match /users/{uid}/items/{item} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if signedIn() && request.auth.uid == uid && isAllowed();
+    }
+    match /allowed/{email} {
+      allow read: if signedIn() && (isAdmin() || myEmail() == email);
+      allow write: if isAdmin();
+    }
+    match /admins/{email} {
+      allow read: if signedIn() && myEmail() == email;
+      allow write: if false;
     }
   }
 }
 
-   معناها: لا يقرأ ولا يكتب أي شخص إلا في بياناته هو، وكل ما عدا ذلك ممنوع.
+4) جعل نفسك «المسؤول» (مرة واحدة)
+   أ) افتح البرنامج https://maafa-eng.github.io/haqiba/ ← «طلب حساب جديد»
+      وأنشئ حسابك ببريدك. ستظهر رسالة «حسابك ينتظر تصريح المسؤول»: هذا عادي.
+   ب) في Firebase: Firestore Database ← Données ← + Commencer une collection
+      - ID de la collection:  admins
+      - ID du document:      بريدك بالأحرف الصغيرة كما هو، مثل: nom@gmail.com
+      - أضف حقلا: Champ = n ، Type = string ، Valeur = اسمك ← Enregistrer.
+   ج) ارجع إلى البرنامج واضغط «أعد التحقق»: تدخل كمسؤول.
 
-5) الحصول على «رمز الربط»
-   - Project settings (رمز الترس ⚙) ← General ← Your apps ← زر الويب </>
-   - سجّل التطبيق باسم «حقيبة المفتش» (بدون Hosting) ← Register app
-   - سيظهر نص firebaseConfig = { apiKey: "...", projectId: "..." ... } ← انسخه كله.
-
-6) في البرنامج
-   - الإعدادات ← «المزامنة بين الحاسوب والهاتف» ← الصق النص ← «حفظ رمز الربط».
-   - «إنشاء حساب» ببريدك وكلمة سر (6 أحرف على الأقل). ستُرسل بياناتك تلقائيا.
-   - يظهر تحتها «رمز الربط» قصير: أرسله لزملائك المفتشين ليلصقوه في برامجهم.
-
-7) على الهاتف أو حاسوب آخر
-   - افتح البرنامج، الصق رمز الربط، ثم «دخول» بنفس البريد وكلمة السر:
-     تظهر نفس البيانات، وكل تعديل يُرسل تلقائيا عند توفر الإنترنت.
+5) التصريح لمفتش جديد
+   - المفتش يفتح الرابط ← «طلب حساب جديد» ← ينشئ حسابه، ثم يرسل لك بريده.
+   - أنت: الإعدادات ← «المفتشون المصرَّح لهم» ← تكتب بريده واسمه ← «+ تصريح».
+   - هو يضغط «أعد التحقق» فيدخل.
+   - «سحب التصريح» يوقف دخوله عند أول اتصال له بالإنترنت.
 
 ملاحظات
-- كل مفتش يستعمل بريده الخاص: بياناته منفصلة تماما عن غيره.
-- بدون إنترنت يعمل البرنامج عاديا، وتُرسل التغييرات عند عودة الاتصال.
-- الخطة المجانية لـ Firebase تكفي بسهولة لعدد كبير من المفتشين.
-- يبقى «حفظ قاعدة البيانات في ملف» متاحا كنسخة احتياطية إضافية.
+- أول دخول على كل جهاز يحتاج إنترنت؛ بعدها يعمل البرنامج دون إنترنت.
+- نسيان كلمة السر: «نسيت كلمة السر؟» في شاشة الدخول يرسل رابطا إلى البريد.
+- ملفات الموقع نفسها يمكن لأي شخص يعرف الرابط أن يفتحها، لكن دون حساب مُصرَّح له
+  لا يستطيع تجاوز شاشة الدخول ولا الوصول إلى أي بيانات.
