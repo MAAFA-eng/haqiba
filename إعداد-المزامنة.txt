@@ -2,6 +2,7 @@
 ==========================================
 البرنامج لا يُستعمل إلا بحساب مُصرَّح له: كل مفتش ينشئ حسابه (بريد + كلمة سر)،
 ثم لا يدخل إلا بعد أن يضيف المسؤول بريده إلى قائمة المصرَّح لهم.
+والأستاذ لا يدخل إلا بعد أن يضيفه مفتشه.
 بيانات كل مفتش خاصة به وحده، ولا يراها حتى المسؤول.
 
 (أسماء الأزرار بين قوسين هي كما تظهر في Firebase باللغة الفرنسية.)
@@ -12,7 +13,7 @@
 2) قاعدة البيانات — (تم)
    Firestore Database ← Créer une base de données ← europe-west1 ← mode production.
 
-3) قواعد الحماية (مهم: استبدل القواعد القديمة بهذه)
+3) قواعد الحماية — نسخة 1.1.0 (مهم: استبدل القواعد القديمة كلها بهذه، وإلا لن يعمل «التواصل» مع الأساتذة)
    Firestore Database ← Règles ← امسح كل النص والصق هذا ← Publier:
 
 rules_version = '2';
@@ -30,6 +31,15 @@ service cloud.firestore {
     function isAllowed() {
       return signedIn() && (isAdmin() || exists(/databases/$(database)/documents/allowed/$(myEmail())));
     }
+    function isTeacher() {
+      return signedIn() && exists(/databases/$(database)/documents/tallowed/$(myEmail()));
+    }
+    function myInsp() {
+      return get(/databases/$(database)/documents/tallowed/$(myEmail())).data.insp;
+    }
+    function myTeacherMsg(d) {
+      return d.teacher == myEmail() && isTeacher() && d.insp == myInsp();
+    }
     match /users/{uid}/items/{item} {
       allow read, write: if signedIn() && request.auth.uid == uid && isAllowed();
     }
@@ -40,6 +50,25 @@ service cloud.firestore {
     match /admins/{email} {
       allow read: if signedIn() && myEmail() == email;
       allow write: if false;
+    }
+    match /tallowed/{email} {
+      allow read: if signedIn() && (myEmail() == email || resource.data.insp == request.auth.uid);
+      allow create: if isAllowed() && request.resource.data.insp == request.auth.uid;
+      allow update: if isAllowed() && resource.data.insp == request.auth.uid
+                    && request.resource.data.insp == request.auth.uid;
+      allow delete: if isAllowed() && resource.data.insp == request.auth.uid;
+    }
+    match /msgs/{id} {
+      allow read: if signedIn() && (resource.data.insp == request.auth.uid || myTeacherMsg(resource.data));
+      allow create: if signedIn() && (
+          (isAllowed() && request.resource.data.insp == request.auth.uid
+            && request.resource.data.dir == 'i2t'
+            && get(/databases/$(database)/documents/tallowed/$(request.resource.data.teacher)).data.insp == request.auth.uid)
+        || (request.resource.data.dir == 't2i' && myTeacherMsg(request.resource.data)));
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && (resource.data.insp == request.auth.uid || myTeacherMsg(resource.data));
+      allow delete: if signedIn() && resource.data.insp == request.auth.uid;
     }
   }
 }
@@ -58,6 +87,13 @@ service cloud.firestore {
    - أنت: الإعدادات ← «المفتشون المصرَّح لهم» ← تكتب بريده واسمه ومادته ← «+ تصريح».
    - هو يضغط «أعد التحقق» فيدخل.
    - «سحب التصريح» يوقف دخوله عند أول اتصال له بالإنترنت.
+
+6) حسابات الأساتذة (من النسخة 1.1.0) — لا يحتاج أي عمل في Firebase
+   - الأستاذ يفتح نفس الرابط ← «طلب حساب جديد» ← ينشئ حسابه، ثم يرسل بريده إلى مفتشه.
+   - المفتش: تبويب «التواصل» ← «حسابات أساتذتي» ← البريد والاسم والمؤسسة ← «+ إضافة أستاذ».
+   - الأستاذ يضغط «أعد التحقق» فيدخل إلى واجهة الأستاذ (رسائل مفتشه فقط).
+   - الأستاذ مرتبط بمفتش واحد؛ إن كان مضافا عند مفتش آخر تظهر رسالة «مرتبط بمفتش آخر».
+   - الأستاذ لا يرى إلا ما أرسله إليه مفتشه، ولا يرى بيانات المفتش ولا الأساتذة الآخرين.
 
 ملاحظات
 - أول دخول على كل جهاز يحتاج إنترنت؛ بعدها يعمل البرنامج دون إنترنت.
