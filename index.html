@@ -447,6 +447,7 @@ const EV2DOC={insp:['tarbawi','bitaqa'],visit:['bitaqa'],train:['tanzim','takwin
 let view='home';
 function go(){const h=location.hash.slice(1);view=['home','agenda','docs','registry','settings','editor'].includes(h)?h:'home';if(view==='editor'&&!ED.tpl)view='docs';render()}
 window.addEventListener('hashchange',go);
+document.addEventListener('click',e=>{const a=e.target.closest('a[href*="#"]');if(!a)return;const h=(a.getAttribute('href')||'').split('#').pop();if(!['home','agenda','docs','registry','settings','editor'].includes(h))return;e.preventDefault();if(location.hash!=='#'+h)location.hash=h;else go()},true);
 function render(){
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+view));
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view||(view==='editor'&&a.dataset.v==='docs')));
@@ -677,7 +678,7 @@ function rSet(){const p=P();
  <div class="row"><button class="btn p" data-a="backup">حفظ قاعدة البيانات في ملف</button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">فتح قاعدة بيانات من ملف<input type="file" id="restore" accept=".json,application/json" style="display:none"></label></div></div>
  ${LOCAL?cloudHTML():''}
  <h3 style="margin-top:26px">بيانات الدخول</h3><form id="cpf" class="fg" onsubmit="return false" style="margin-top:8px"><label class="f">اسم المستخدم<input name="u" value="${esc(p.auth?.u||'')}" autocomplete="username"></label><label class="f">كلمة السر الحالية<input name="old" type="password" autocomplete="current-password"></label><label class="f">كلمة السر الجديدة<input name="p" type="password" autocomplete="new-password"></label><div style="align-self:end;margin-bottom:10px"><button class="btn" data-a="chpw" type="button">تغيير</button></div></form>
- <h3 style="margin-top:26px">الإصدار</h3><p class="muted">حقيبة المفتش — الإصدار ${APP_VERSION}${LOCAL&&UPDATE_URL?' · <button class="btn s" type="button" data-a="chkupd">البحث عن تحديث</button>':''}</p>
+ <h3 style="margin-top:26px">الإصدار</h3>${LOCAL&&location.protocol==='https:'?'<p><a class="btn" style="display:inline-block;text-decoration:none" href="حقيبة-المفتش.html" download="حقيبة-المفتش.html">تنزيل نسخة الحاسوب (ملف يعمل دون إنترنت)</a></p>':''}<p class="muted">حقيبة المفتش — الإصدار ${APP_VERSION}${LOCAL&&UPDATE_URL?' · <button class="btn s" type="button" data-a="chkupd">البحث عن تحديث</button>':''}</p>
  <h3 style="margin-top:26px">طريقة الطباعة</h3><p class="muted">${LOCAL?'«طباعة / حفظ PDF» يفتح نافذة الطباعة: اختر الطابعة، أو اختر «حفظ بتنسيق PDF» للحصول على ملف PDF.':'«تنزيل PDF» يعطي وثيقة A4 جاهزة للطباعة مباشرة.'} «تنزيل Word» يعطي ملفا قابلا للتعديل يُفتح في Microsoft Word. ${LOCAL?'':'«ملف للطباعة» يُفتح في المتصفح ويطلب الطباعة تلقائيا.'}</p></div></div>`;
  $('#pf').onsubmit=e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));const seq=+o.seq||0;delete o.seq;Object.assign(S.profile,o,{seq,seqYear:new Date().getFullYear()});saveProfile();toast('تم حفظ الملف الشخصي');render()};
  $('#restore').onchange=async e=>{const n=await restoreFile(e.target.files[0]);e.target.value='';if(n>=0)render()}}
@@ -738,7 +739,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 /* ---------- cloud sync (Firebase, optional, standalone only) ---------- */
 const CLOUD_DEFAULT='AIzaSyBW67uPgAIJHxRFM8NcT0PhT4bngE39Ezc|haqibat-almoufattich';
 /* ---------- version & updates ---------- */
-const APP_VERSION='1.2.0';
+const APP_VERSION='1.2.1';
 const UPDATE_URL='https://maafa-eng.github.io/haqiba/'; // رابط الموقع المستضاف (مجلد pwa)، مثال: https://haqiba.netlify.app/
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const BKP='<b>قبل التحديث:</b> احفظ نسخة من بياناتك: <button class="btn s" type="button" data-a="backup">حفظ قاعدة البيانات في ملف</button>';
