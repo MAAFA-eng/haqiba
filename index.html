@@ -736,9 +736,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 
 
 /* ---------- cloud sync (Firebase, optional, standalone only) ---------- */
-const CLOUD_DEFAULT='';
+const CLOUD_DEFAULT='AIzaSyBW67uPgAIJHxRFM8NcT0PhT4bngE39Ezc|haqibat-almoufattich';
 /* ---------- version & updates ---------- */
-const APP_VERSION='1.1.0';
+const APP_VERSION='1.2.0';
 const UPDATE_URL='https://maafa-eng.github.io/haqiba/'; // رابط الموقع المستضاف (مجلد pwa)، مثال: https://haqiba.netlify.app/
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const BKP='<b>قبل التحديث:</b> احفظ نسخة من بياناتك: <button class="btn s" type="button" data-a="backup">حفظ قاعدة البيانات في ملف</button>';
@@ -764,7 +764,7 @@ function clSave(){lsSet('hqiba-cloud',CL)}
 function markPend(key,v){if(typeof LOCAL!=='undefined'&&!LOCAL)return;pend[key]=v||1;lsSet('hqiba-pend',pend);schedPush()}
 let pushT;function schedPush(){if(!CL.uid)return;clearTimeout(pushT);pushT=setTimeout(()=>cloudSync(true),2500)}
 async function fb(url,opt){const r=await fetch(url,opt);const j=await r.json().catch(()=>({}));if(!r.ok){const m=j&&j.error&&(j.error.message||j.error.status)||String(r.status);throw new Error(r.status===401||r.status===403&&/PERMISSION|UNAUTH/.test(m)?'AUTH:'+m:m)}return j}
-const AUTHERR={EMAIL_EXISTS:'هذا البريد مسجّل من قبل، اضغط «دخول»',EMAIL_NOT_FOUND:'البريد غير مسجّل، اضغط «إنشاء حساب»',INVALID_PASSWORD:'كلمة السر غير صحيحة',INVALID_LOGIN_CREDENTIALS:'البريد أو كلمة السر غير صحيحة',INVALID_EMAIL:'البريد غير صالح',OPERATION_NOT_ALLOWED:'فعّل «Email/Password» في Authentication بمشروع Firebase',TOO_MANY_ATTEMPTS_TRY_LATER:'محاولات كثيرة، أعد بعد قليل'};
+const AUTHERR={EMAIL_EXISTS:'هذا البريد مسجّل من قبل، اضغط «دخول»',EMAIL_NOT_FOUND:'البريد غير مسجّل، اضغط «إنشاء حساب»',INVALID_PASSWORD:'كلمة السر غير صحيحة',INVALID_LOGIN_CREDENTIALS:'البريد أو كلمة السر غير صحيحة',INVALID_EMAIL:'البريد غير صالح',OPERATION_NOT_ALLOWED:'المزامنة غير مفعّلة بعد في الخادم (Email/Password)',CONFIGURATION_NOT_FOUND:'المزامنة غير مفعّلة بعد في الخادم (Authentication)',TOO_MANY_ATTEMPTS_TRY_LATER:'محاولات كثيرة، أعد بعد قليل'};
 const authMsg=m=>{for(const k in AUTHERR)if(String(m).includes(k))return AUTHERR[k];if(/WEAK_PASSWORD/.test(m))return 'كلمة السر 6 أحرف على الأقل';if(/API key|API_KEY/.test(m))return 'رمز الربط غير صحيح';return /Failed to fetch|NetworkError|Load failed/.test(m)?'لا يوجد اتصال بالإنترنت':'خطأ: '+m};
 async function clAuth(email,pw,signup){const j=await fb(`https://identitytoolkit.googleapis.com/v1/accounts:${signup?'signUp':'signInWithPassword'}?key=${encodeURIComponent(CL.cfg.k)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw,returnSecureToken:true})});
  Object.assign(CL,{email:j.email,uid:j.localId,tok:j.idToken,rt:j.refreshToken,exp:Date.now()+(+j.expiresIn-120)*1000,last:0});clSave();
