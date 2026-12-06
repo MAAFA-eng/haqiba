@@ -13,7 +13,7 @@
 2) قاعدة البيانات — (تم)
    Firestore Database ← Créer une base de données ← europe-west1 ← mode production.
 
-3) قواعد الحماية — نسخة 1.2.0 (مهم: استبدل القواعد القديمة كلها بهذه، وإلا لن يعمل «التواصل» مع الأساتذة)
+3) قواعد الحماية — نسخة 1.3.0 (مهم: استبدل القواعد القديمة كلها بهذه، وإلا لن يعمل «التواصل» مع الأساتذة)
    Firestore Database ← Règles ← امسح كل النص والصق هذا ← Publier:
 
 rules_version = '2';
@@ -53,6 +53,14 @@ service cloud.firestore {
       allow write: if isAdmin() || (isSub() && email != myEmail()
         && email != get(/databases/$(database)/documents/config/sub).data.e
         && !exists(/databases/$(database)/documents/admins/$(email)));
+    }
+    match /requests/{email} {
+      allow read: if signedIn() && (isAdmin() || isSub() || myEmail() == email);
+      allow create, update: if signedIn() && myEmail() == email
+        && request.resource.data.keys().hasOnly(['n', 'm', 'at'])
+        && request.resource.data.n is string && request.resource.data.n.size() < 120
+        && (!('m' in request.resource.data) || (request.resource.data.m is string && request.resource.data.m.size() < 120));
+      allow delete: if isAdmin() || isSub() || (signedIn() && myEmail() == email);
     }
     match /config/{doc} {
       allow read: if signedIn();
@@ -94,8 +102,11 @@ service cloud.firestore {
    ج) ارجع إلى البرنامج واضغط «أعد التحقق»: تدخل كمسؤول.
 
 5) التصريح لمفتش جديد
-   - المفتش يفتح الرابط ← «طلب حساب جديد» ← ينشئ حسابه، ثم يرسل لك بريده.
-   - أنت: الإعدادات ← «المفتشون المصرَّح لهم» ← تكتب بريده واسمه ومادته ← «+ تصريح».
+   - المفتش يفتح الرابط ← «طلب حساب جديد» ← ينشئ حسابه، ثم يكتب اسمه ومادته
+     ويضغط «إرسال طلب التصريح إلى المسؤول».
+   - أنت (أو المسؤول الثانوي): يظهر رقم الطلبات على تبويب «الإعدادات»، وتجد الطلب في
+     «طلبات التصريح الجديدة» ← صحّح الاسم والمادة إن لزم ← «تصريح» أو «رفض».
+   - ما زال ممكنا إدخال البريد يدويا ← «+ تصريح».
    - هو يضغط «أعد التحقق» فيدخل.
    - «سحب التصريح» يوقف دخوله عند أول اتصال له بالإنترنت.
 

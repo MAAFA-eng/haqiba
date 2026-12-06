@@ -6,6 +6,7 @@
 <title>حقيبة المفتش</title><meta name="theme-color" content="#08432b"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="حقيبة المفتش">
 
 
+
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Kufi+Arabic:wght@600;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -724,6 +725,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  case 'asignin':showAuth('signin');break;
  case 'areset':showAuth('reset');break;
  case 'asignout':signOutDevice();break;
+ case 'areq':{const f=$('#rqf');const n=f.n.value.trim(),m=f.m.value.trim();if(!n){$('#lerr').textContent='اكتب اسمك ولقبك';break}b.disabled=true;
+  try{await fsq('/requests/'+encodeURIComponent(em(CL.email)),{method:'PATCH',body:JSON.stringify(toF({n,m,at:Date.now()}))});$('#lerr').textContent='';reqStatus();toast('أُرسل الطلب إلى المسؤول')}catch(x){$('#lerr').textContent='تعذّر الإرسال: '+(/PERMISSION/.test(x.message)?'الخادم لم يُحدَّث بعد، أرسل بريدك إلى المسؤول مباشرة':x.message)}b.disabled=false;break}
+ case 'rqok':{const tr=b.closest('tr');const e=b.dataset.e,n=tr.querySelector('[name=n]').value.trim(),m=tr.querySelector('[name=m]').value.trim();b.disabled=true;
+  try{await admPut(e,n,m);try{await fsq('/requests/'+encodeURIComponent(e),{method:'DELETE'})}catch(x){}toast('صُرّح لـ '+(n||e));admLoad();commRefresh()}catch(x){toast('تعذّر: '+x.message);b.disabled=false}break}
+ case 'rqno':if(!b.dataset.c){b.dataset.c=1;b.textContent='تأكيد الرفض؟';break}try{await fsq('/requests/'+encodeURIComponent(b.dataset.e),{method:'DELETE'});toast('حُذف الطلب');admLoad();commRefresh()}catch(x){toast('تعذّر: '+x.message)}break;
  case 'arecheck':{b.disabled=true;try{(await checkApproval())?enterApp():($('#lerr').textContent='لم يُصرَّح لحسابك بعد.')}catch(x){$('#lerr').textContent=authMsg(String(x.message||x))}b.disabled=false;break}
  case 'apwmail':try{await sendReset(CL.email);toast('أُرسل رابط تغيير كلمة السر إلى بريدك')}catch(x){toast(authMsg(String(x.message||x)))}break;
  case 'admadd':{const f=$('#admf');const e=em(f.e.value),n=f.n.value.trim(),mm=f.m.value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast('بريد غير صالح');break}b.disabled=true;try{await admPut(e,n,mm);toast('صُرّح لـ '+e);admLoad()}catch(x){toast('تعذّر: '+x.message)}b.disabled=false;break}
@@ -776,7 +782,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 /* ---------- cloud sync (Firebase, optional, standalone only) ---------- */
 const CLOUD_DEFAULT='AIzaSyBW67uPgAIJHxRFM8NcT0PhT4bngE39Ezc|haqibat-almoufattich';
 /* ---------- version & updates ---------- */
-const APP_VERSION='1.2.0';
+const APP_VERSION='1.3.0';
 const UPDATE_URL='https://maafa-eng.github.io/haqiba/'; // رابط الموقع المستضاف (مجلد pwa)، مثال: https://haqiba.netlify.app/
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const BKP='<b>قبل التحديث:</b> احفظ نسخة من بياناتك: <button class="btn s" type="button" data-a="backup">حفظ قاعدة البيانات في ملف</button>';
@@ -871,7 +877,11 @@ function showAuth(mode){lockMode=mode;const f=$('#lockf');
  else if(mode==='signup'){f.innerHTML=`<p class="muted">أنشئ حسابك ببريدك الإلكتروني. لن تستطيع الدخول إلا بعد التصريح لك: الأستاذ من طرف مفتشه، والمفتش من طرف المسؤول.</p><form id="lk">${lin('e','البريد الإلكتروني','email','autocomplete="username" style="direction:ltr"')}${lin('p','كلمة السر (6 أحرف على الأقل)','password','autocomplete="new-password" minlength="6"')}${lin('p2','تأكيد كلمة السر','password','autocomplete="new-password"')}<div class="lerr" id="lerr"></div><button class="btn p" style="width:100%">إنشاء الحساب</button></form><p style="text-align:center;margin:10px 0 0">${lnk('asignin','لدي حساب: دخول')}</p>`;
   const fm=$('#lk');fm.onsubmit=async ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData(fm));const er=$('#lerr'),b=fm.querySelector('button');if(o.p!==o.p2){er.textContent='كلمتا السر غير متطابقتين';return}b.disabled=true;er.textContent='';
    try{await clAuth(o.e.trim(),o.p,true);await rememberPw(o.e,o.p);loadUser();(await checkApproval())?enterApp():showAuth('pending')}catch(x){er.textContent=authMsg(String(x.message||x))}b.disabled=false}}
- else if(mode==='pending'){f.innerHTML=`<p><b>حسابك ينتظر تصريح المسؤول.</b></p><p class="muted">أرسل بريدك هذا إلى مفتشك (إن كنت أستاذا) أو إلى المسؤول عن البرنامج (إن كنت مفتشا)، ثم اضغط «أعد التحقق» بعد التصريح:</p><div class="code" style="font-size:17px;letter-spacing:0">${esc(CL.email||'')}</div><div class="lerr" id="lerr"></div><button class="btn p" style="width:100%" data-a="arecheck">أعد التحقق</button><p style="text-align:center;margin:10px 0 0">${lnk('asignout','الدخول بحساب آخر')}</p>`}
+ else if(mode==='pending'){f.innerHTML=`<p><b>حسابك ينتظر التصريح.</b></p><div class="code" style="font-size:17px;letter-spacing:0">${esc(CL.email||'')}</div>
+ <p style="margin:12px 0 4px"><b>إن كنت مفتشا:</b> أرسل طلبك إلى المسؤول من هنا.</p><form id="rqf" onsubmit="return false">${lin('n','الاسم واللقب','text','')}${lin('m','المادة','text','')}</form><div id="rqst" class="muted" style="margin:4px 0"></div><button class="btn" style="width:100%" data-a="areq">إرسال طلب التصريح إلى المسؤول</button>
+ <p style="margin:12px 0 4px"><b>إن كنت أستاذا:</b> لا ترسل الطلب، بل أرسل بريدك أعلاه إلى مفتشك ليضيفك.</p>
+ <p class="muted" style="margin:10px 0 4px">بعد التصريح اضغط «أعد التحقق».</p><div class="lerr" id="lerr"></div><button class="btn p" style="width:100%" data-a="arecheck">أعد التحقق</button><p style="text-align:center;margin:10px 0 0">${lnk('asignout','الدخول بحساب آخر')}</p>`}
+ if(mode==='pending')reqStatus();
  else if(mode==='reset'){f.innerHTML=`<p class="muted">أدخل بريدك، وسنرسل إليه رابطا لاختيار كلمة سر جديدة.</p><form id="lk">${lin('e','البريد الإلكتروني','email','style="direction:ltr"')}<div class="lerr" id="lerr"></div><button class="btn p" style="width:100%">إرسال الرابط</button></form><p style="text-align:center;margin:10px 0 0">${lnk('asignin','رجوع')}</p>`;
   const fm=$('#lk');if(CL.email)fm.e.value=CL.email;fm.onsubmit=async ev=>{ev.preventDefault();const er=$('#lerr');try{await sendReset(fm.e.value.trim());er.style.color='var(--g)';er.textContent='أُرسل الرابط إلى بريدك (راجع أيضا البريد غير المرغوب فيه).'}catch(x){er.textContent=authMsg(String(x.message||x))}}}
  const fi=f.querySelector('input');fi&&fi.focus()}
@@ -881,10 +891,13 @@ function gateCloud(){if(lockMode==='open')return;let ss=null;try{ss=sessionStora
  if(ss&&a&&a.ok){loadUser();enterApp()}else if(!lockMode)showAuth('signin')}
 function acctHTML(){return `<h3 style="margin-top:26px">حسابك</h3><p>البريد: <b style="direction:ltr;display:inline-block">${esc(CL.email||'')}</b>${CL.admin?' · <b style="color:var(--g)">المسؤول الرئيسي</b>':CL.sub?' · <b style="color:var(--g)">مسؤول ثانوي</b>':''}</p><div class="row"><button class="btn" type="button" data-a="apwmail">تغيير كلمة السر (رابط إلى بريدي)</button><button class="btn d" type="button" data-a="asignout">تسجيل الخروج من هذا الجهاز</button></div>${CL.admin||CL.sub?'<h3 style="margin-top:26px">المفتشون المصرَّح لهم</h3><div id="adm"><p class="muted">جارٍ التحميل…</p></div>':''}`}
 let SUB=null;
+async function reqStatus(){try{const d=await fsGet('requests/'+encodeURIComponent(em(CL.email)),await token());if(d&&$('#rqst')){const o=fromF(d);$('#rqst').textContent='✓ طلبك مُرسل إلى المسؤول ('+fd(ymd(new Date(o.at||Date.now())))+'). يمكنك تعديل الاسم والمادة وإعادة الإرسال.';const f=$('#rqf');if(f){f.n.value=o.n||'';f.m.value=o.m||''}}}catch(x){}}
+async function reqList(t){try{const r=await fb(fsRoot()+'/requests?pageSize=300',{headers:{Authorization:'Bearer '+t}});return (r.documents||[]).map(fromF).sort((a,b)=>(b.at||0)-(a.at||0))}catch(x){return null}}
 async function admLoad(){const box=$('#adm');if(!box)return;try{const t=await token();const r=await fb(fsRoot()+'/allowed?pageSize=300',{headers:{Authorization:'Bearer '+t}});
  try{const d=await fsGet('config/sub',t);SUB=d?fromF(d):null}catch(x){SUB=null}const me=em(CL.email),sube=SUB&&SUB.e;
  const L=(r.documents||[]).map(d=>({e:decodeURIComponent(d.name.split('/').pop()),n:(d.fields&&d.fields.n&&d.fields.n.stringValue)||'',m:(d.fields&&d.fields.m&&d.fields.m.stringValue)||''})).sort((a,b)=>a.n.localeCompare(b.n,'ar'));
- box.innerHTML=`<p class="muted" style="margin:0 0 8px">لا يستطيع استعمال البرنامج إلا من كان بريده في هذه القائمة. الحذف يوقف وصوله عند أول اتصال له بالإنترنت.</p><form id="admf" class="fg" onsubmit="return false"><label class="f">البريد الإلكتروني<input name="e" type="email" style="direction:ltr"></label><label class="f">اسم ولقب المفتش<input name="n"></label><label class="f">المادة<input name="m"></label></form><button class="btn p" type="button" data-a="admadd">+ تصريح</button>
+ const RQ=(await reqList(t)||[]).filter(q=>!L.some(x=>x.e===q.id));
+ box.innerHTML=`${RQ.length?`<div class="due" style="margin-bottom:14px"><b>طلبات التصريح الجديدة (${RQ.length})</b><table class="t stack" style="margin-top:8px"><thead><tr><th>البريد</th><th>الاسم واللقب</th><th>المادة</th><th></th></tr></thead><tbody>${RQ.map((q,i)=>`<tr data-rq="${i}"><td data-l="البريد" style="direction:ltr;text-align:right">${esc(q.id)}</td><td data-l="الاسم"><input name="n" value="${esc(q.n||'')}"></td><td data-l="المادة"><input name="m" value="${esc(q.m||'')}"></td><td><div class="row"><button class="btn s p" type="button" data-a="rqok" data-e="${esc(q.id)}">تصريح</button><button class="btn s d" type="button" data-a="rqno" data-e="${esc(q.id)}">رفض</button></div></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted" style="margin:0 0 8px">لا طلبات تصريح جديدة. عندما ينشئ مفتش حسابه ويرسل طلبه يظهر هنا.</p>'}<p class="muted" style="margin:0 0 8px">لا يستطيع استعمال البرنامج إلا من كان بريده في هذه القائمة. الحذف يوقف وصوله عند أول اتصال له بالإنترنت.</p><form id="admf" class="fg" onsubmit="return false"><label class="f">البريد الإلكتروني<input name="e" type="email" style="direction:ltr"></label><label class="f">اسم ولقب المفتش<input name="n"></label><label class="f">المادة<input name="m"></label></form><button class="btn p" type="button" data-a="admadd">+ تصريح</button>
  <div class="due" style="margin-top:14px;border-color:var(--g)"><b>المسؤول الثانوي:</b> ${sube?esc(((L.find(x=>x.e===sube)||{}).n||SUB.n||'')+' ')+'<span style="direction:ltr;display:inline-block">'+esc(sube)+'</span>'+(CL.admin?' <button class="btn s d" type="button" data-a="subdel">إلغاء</button>':''):'لا أحد'}
  <div class="muted">${CL.admin?'مسؤول ثانوي واحد فقط: يستطيع إضافة وسحب تصريحات المفتشين، ولا يستطيع تعيين مسؤولين ولا المساس بالمسؤول الرئيسي. عيّنه بزر «تعيين مسؤولا ثانويا» في القائمة.':'أنت المسؤول الثانوي: تضيف وتسحب تصريحات المفتشين فقط.'}</div></div>
  ${L.length?`<table class="t stack" style="margin-top:12px"><thead><tr><th>المفتش</th><th>المادة</th><th>البريد</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.m)}</td><td style="direction:ltr;text-align:right">${esc(x.e)}</td><td><div class="row">${CL.admin&&x.e!==sube?`<button class="btn s" type="button" data-a="subset" data-e="${esc(x.e)}" data-n="${esc(x.n)}">تعيين مسؤولا ثانويا</button>`:''}${x.e===sube?'<b style="color:var(--g)">مسؤول ثانوي</b>':''}${CL.admin||(x.e!==me&&x.e!==sube)?`<button class="btn s d" type="button" data-a="admdel" data-e="${esc(x.e)}">سحب التصريح</button>`:''}</div></td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="margin-top:10px">لا أحد في القائمة بعد.</p>'}`}
@@ -907,12 +920,13 @@ const isT=()=>CL.role==='teacher';
 const myUnread=()=>COMM.msgs.filter(m=>!m.read&&(isT()?m.dir==='i2t':m.dir==='t2i'));
 const tName=e=>{const t=COMM.teachers.find(x=>x.id===e);return t?t.n||e:e};
 function tabsHTML(){if(LOCAL&&CL.role==='teacher'){const u=myUnread().length;return `<a href="#teacher" data-v="teacher">رسائل المفتش${u?' ('+u+')':''}</a>`}
- const u=LOCAL&&CL.uid?myUnread().length:0;return '<a href="#home" data-v="home">الرئيسية</a><a href="#agenda" data-v="agenda">المواعيد</a><a href="#docs" data-v="docs">الوثائق</a><a href="#registry" data-v="registry">الأساتذة والمؤسسات</a>'+(LOCAL&&CL.uid?`<a href="#comm" data-v="comm">التواصل${u?' ('+u+')':''}</a>`:'')+'<a href="#settings" data-v="settings">الإعدادات</a>'}
+ const u=LOCAL&&CL.uid?myUnread().length:0;return '<a href="#home" data-v="home">الرئيسية</a><a href="#agenda" data-v="agenda">المواعيد</a><a href="#docs" data-v="docs">الوثائق</a><a href="#registry" data-v="registry">الأساتذة والمؤسسات</a>'+(LOCAL&&CL.uid?`<a href="#comm" data-v="comm">التواصل${u?' ('+u+')':''}</a>`:'')+`<a href="#settings" data-v="settings">الإعدادات${LOCAL&&(CL.admin||CL.sub)&&COMM.reqs&&COMM.reqs.length?' ('+COMM.reqs.length+')':''}</a>`}
 let commBusy=false;
 async function commRefresh(){if(!LOCAL||!CL.uid||!CL.cfg||commBusy||!navigator.onLine||lockMode!=='open')return;commBusy=true;
  try{if(isT()){COMM.msgs=CL.insp?await fsQuery('msgs',{insp:CL.insp,teacher:em(CL.email)}):[]}
   else{const r=await Promise.all([fsQuery('tallowed',{insp:CL.uid}),fsQuery('msgs',{insp:CL.uid})]);COMM.teachers=r[0].sort((a,b)=>(a.n||'').localeCompare(b.n||'','ar'));COMM.msgs=r[1]}
   COMM.msgs.sort((a,b)=>(b.at||0)-(a.at||0));
+  if(!isT()&&(CL.admin||CL.sub)){const R=await reqList(await token());if(R){const nw=R.filter(q=>!(COMM.reqs||[]).includes(q.id));if(COMM.at&&nw.length)notify('حقيبة المفتش: طلب تصريح جديد',nw.map(q=>(q.n||'')+' '+q.id).join('\n'));COMM.reqs=R.map(q=>q.id)}}
   const fresh=myUnread().filter(m=>!COMM.seen.includes(m.id));if(COMM.at&&fresh.length)notify(isT()?'حقيبة المفتش: رسالة من مفتشك':'حقيبة المفتش: رسالة من أستاذ',fresh.map(m=>(MT[m.type]||MT.msg).n+': '+(m.title||'')).slice(0,3).join('\n'));
   COMM.seen=COMM.seen.concat(fresh.map(m=>m.id)).slice(-500);COMM.at=Date.now();commSave();
   $('#tabs').innerHTML=tabsHTML();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
