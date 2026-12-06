@@ -670,7 +670,7 @@ function bulkGo(){const isT=regTab==='teachers';const lines=$('#bk').value.split
 
 /* ---------- settings ---------- */
 const PF=[['name','الاسم واللقب'],['title','الصفة (مثال: مفتش التربية الوطنية)'],['subject','المادة / التخصص (مثال: التربية البدنية والرياضية)'],['level','الطور','lv'],['circ','رقم المقاطعة'],['wilaya','ولاية الإقامة / المقر'],['city','مدينة تحرير الوثائق (حرر بـ)'],['dirWilaya','مديرية التربية المرسل إليها (الولاية)'],['wilayas','الولايات المشمولة بالمقاطعة']];
-function rSet(){const p=P();setTimeout(()=>{if(LOCAL&&CL.admin)admLoad()},0);
+function rSet(){const p=P();setTimeout(()=>{if(LOCAL&&(CL.admin||CL.sub))admLoad()},0);
  $('#v-settings').innerHTML=`<div class="grid2"><div><h2>الملف الشخصي</h2><p class="muted" style="margin:4px 0 14px">تُستعمل هذه البيانات في رأس كل الوثائق وتوقيعها.</p>
  <form id="pf" class="fg">${PF.map(([k,l,t])=>`<label class="f ${k==='wilayas'?'w':''}">${l}${t==='lv'?`<select name="${k}">${['الثانوي','المتوسط','الابتدائي'].map(s=>`<option ${p[k]===s?'selected':''}>${s}</option>`).join('')}</select>`:`<input name="${k}" value="${esc(p[k]||'')}">`}</label>`).join('')}
  <label class="f">آخر رقم إرسال مستعمل هذه السنة<input name="seq" type="number" value="${esc(p.seqYear==new Date().getFullYear()?p.seq||0:0)}"></label>
@@ -725,7 +725,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  case 'arecheck':{b.disabled=true;try{(await checkApproval())?enterApp():($('#lerr').textContent='لم يُصرَّح لحسابك بعد.')}catch(x){$('#lerr').textContent=authMsg(String(x.message||x))}b.disabled=false;break}
  case 'apwmail':try{await sendReset(CL.email);toast('أُرسل رابط تغيير كلمة السر إلى بريدك')}catch(x){toast(authMsg(String(x.message||x)))}break;
  case 'admadd':{const f=$('#admf');const e=em(f.e.value),n=f.n.value.trim(),mm=f.m.value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast('بريد غير صالح');break}b.disabled=true;try{await admPut(e,n,mm);toast('صُرّح لـ '+e);admLoad()}catch(x){toast('تعذّر: '+x.message)}b.disabled=false;break}
- case 'admdel':if(!b.dataset.c){b.dataset.c=1;b.textContent='تأكيد السحب؟';break}try{await admDel(b.dataset.e);toast('سُحب التصريح');admLoad()}catch(x){toast('تعذّر: '+x.message)}break;
+ case 'subset':case 'subdel':{if(!b.dataset.c){b.dataset.c=1;b.textContent=a==='subset'?'تأكيد التعيين؟':'تأكيد الإلغاء؟';break}
+  try{if(a==='subset')await fsq('/config/sub',{method:'PATCH',body:JSON.stringify(toF({e:b.dataset.e,n:b.dataset.n||'',at:Date.now()}))});else await fsq('/config/sub',{method:'DELETE'});toast(a==='subset'?'عُيّن المسؤول الثانوي':'أُلغي المسؤول الثانوي');admLoad()}catch(x){toast('تعذّر: '+(/PERMISSION/.test(x.message)?'انشر قواعد الحماية الجديدة أولا':x.message))}break}
+ case 'admdel':if(!b.dataset.c){b.dataset.c=1;b.textContent='تأكيد السحب؟';break}try{if(CL.admin&&SUB&&SUB.e===b.dataset.e)await fsq('/config/sub',{method:'DELETE'});await admDel(b.dataset.e);toast('سُحب التصريح');admLoad()}catch(x){toast('تعذّر: '+x.message)}break;
  case 'updx':$('#upd').style.display='none';break;
  case 'swgo':if(window.__sw)window.__sw.postMessage('SKIP_WAITING');break;
  case 'chkupd':checkUpdate(true);break;
@@ -772,7 +774,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 /* ---------- cloud sync (Firebase, optional, standalone only) ---------- */
 const CLOUD_DEFAULT='AIzaSyBW67uPgAIJHxRFM8NcT0PhT4bngE39Ezc|haqibat-almoufattich';
 /* ---------- version & updates ---------- */
-const APP_VERSION='1.1.0';
+const APP_VERSION='1.2.0';
 const UPDATE_URL='https://maafa-eng.github.io/haqiba/'; // رابط الموقع المستضاف (مجلد pwa)، مثال: https://haqiba.netlify.app/
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const BKP='<b>قبل التحديث:</b> احفظ نسخة من بياناتك: <button class="btn s" type="button" data-a="backup">حفظ قاعدة البيانات في ملف</button>';
@@ -841,9 +843,10 @@ async function fsGet(path,t){const r=await fetch(fsRoot()+'/'+path,{headers:{Aut
 async function checkApproval(){const t=await token();const e=em(CL.email);let admin=false,ok=false;
  try{admin=!!await fsGet('admins/'+encodeURIComponent(e),t)}catch(x){if(!/PERMISSION/.test(x.message))throw x}
  ok=admin;if(!ok)try{ok=!!await fsGet('allowed/'+encodeURIComponent(e),t)}catch(x){if(!/PERMISSION/.test(x.message))throw x}
- let role=admin?'admin':ok?'insp':'',ti={};
+ let role=admin?'admin':ok?'insp':'',ti={},sub=false;
+ if(ok&&!admin)try{const d=await fsGet('config/sub',t);sub=!!d&&fromF(d).e===e}catch(x){}
  if(!ok)try{const d=await fsGet('tallowed/'+encodeURIComponent(e),t);if(d){const o=fromF(d);ok=true;role='teacher';ti={insp:o.insp,inspName:o.inspName||'',inspEmail:o.inspEmail||'',tname:o.n||''}}}catch(x){if(!/PERMISSION/.test(x.message))throw x}
- CL.acc=CL.acc||{};CL.acc[e]=Object.assign(CL.acc[e]||{},{ok,admin,role,at:Date.now()},ti);Object.assign(CL,{admin,role},ti);clSave();return ok}
+ CL.acc=CL.acc||{};CL.acc[e]=Object.assign(CL.acc[e]||{},{ok,admin,sub,role,at:Date.now()},ti);Object.assign(CL,{admin,sub,role},ti);clSave();return ok}
 function loadUser(){Object.assign(S,{profile:{},teachers:[],schools:[],events:[],docs:[]});
  let d=lsGet(dataKey(),null);if(!d&&!CL.legacy){d=lsGet('hqiba',null);CL.legacy=CL.uid;clSave()}
  if(d)Object.assign(S,d);const p=lsGet(pendKey(),null);pend=p||{};
@@ -860,7 +863,7 @@ function showAuth(mode){lockMode=mode;const f=$('#lockf');
   fm.onsubmit=async ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData(fm));const er=$('#lerr'),b=fm.querySelector('button');er.textContent='';b.disabled=true;
    try{if(!navigator.onLine)throw new Error('offline');await clAuth(o.e.trim(),o.p,false);await rememberPw(o.e,o.p);loadUser();(await checkApproval())?enterApp():showAuth('pending')}
    catch(x){const m=String(x.message||x);if(/offline|Failed to fetch|NetworkError|Load failed/.test(m)){const a=(CL.acc||{})[em(o.e)];
-     if(a&&a.ok&&a.ph&&await hashPw(o.p,a.salt)===a.ph){if(CL.lastUid!==a.uid)CL.last=0;Object.assign(CL,{email:o.e.trim(),uid:a.uid,lastUid:a.uid,rt:a.rt,tok:'',role:a.role||'insp',admin:!!a.admin,insp:a.insp,inspName:a.inspName,inspEmail:a.inspEmail,tname:a.tname});clSave();loadUser();enterApp();return}
+     if(a&&a.ok&&a.ph&&await hashPw(o.p,a.salt)===a.ph){if(CL.lastUid!==a.uid)CL.last=0;Object.assign(CL,{email:o.e.trim(),uid:a.uid,lastUid:a.uid,rt:a.rt,tok:'',role:a.role||'insp',admin:!!a.admin,sub:!!a.sub,insp:a.insp,inspName:a.inspName,inspEmail:a.inspEmail,tname:a.tname});clSave();loadUser();enterApp();return}
      er.textContent=a?'كلمة السر غير صحيحة':'أول دخول على هذا الجهاز يحتاج اتصالا بالإنترنت'}else er.textContent=authMsg(m)}
    b.disabled=false}}
  else if(mode==='signup'){f.innerHTML=`<p class="muted">أنشئ حسابك ببريدك الإلكتروني. لن تستطيع الدخول إلا بعد التصريح لك: الأستاذ من طرف مفتشه، والمفتش من طرف المسؤول.</p><form id="lk">${lin('e','البريد الإلكتروني','email','autocomplete="username" style="direction:ltr"')}${lin('p','كلمة السر (6 أحرف على الأقل)','password','autocomplete="new-password" minlength="6"')}${lin('p2','تأكيد كلمة السر','password','autocomplete="new-password"')}<div class="lerr" id="lerr"></div><button class="btn p" style="width:100%">إنشاء الحساب</button></form><p style="text-align:center;margin:10px 0 0">${lnk('asignin','لدي حساب: دخول')}</p>`;
@@ -874,11 +877,15 @@ async function sendReset(email){await fb('https://identitytoolkit.googleapis.com
 function signOutDevice(){const keep={cfg:CL.cfg,acc:CL.acc,legacy:CL.legacy,email:CL.email};CL=keep;clSave();COMM={teachers:[],msgs:[],seen:[],at:0};Object.assign(S,{profile:{},teachers:[],schools:[],events:[],docs:[]});pend={};try{sessionStorage.removeItem('hq-un')}catch(e){}$('#lock').classList.remove('off');showAuth('signin')}
 function gateCloud(){if(lockMode==='open')return;let ss=null;try{ss=sessionStorage.getItem('hq-un')}catch(e){}const a=CL.uid&&(CL.acc||{})[em(CL.email)];
  if(ss&&a&&a.ok){loadUser();enterApp()}else if(!lockMode)showAuth('signin')}
-function acctHTML(){return `<h3 style="margin-top:26px">حسابك</h3><p>البريد: <b style="direction:ltr;display:inline-block">${esc(CL.email||'')}</b>${CL.admin?' · <b style="color:var(--g)">مسؤول</b>':''}</p><div class="row"><button class="btn" type="button" data-a="apwmail">تغيير كلمة السر (رابط إلى بريدي)</button><button class="btn d" type="button" data-a="asignout">تسجيل الخروج من هذا الجهاز</button></div>${CL.admin?'<h3 style="margin-top:26px">المفتشون المصرَّح لهم</h3><div id="adm"><p class="muted">جارٍ التحميل…</p></div>':''}`}
+function acctHTML(){return `<h3 style="margin-top:26px">حسابك</h3><p>البريد: <b style="direction:ltr;display:inline-block">${esc(CL.email||'')}</b>${CL.admin?' · <b style="color:var(--g)">المسؤول الرئيسي</b>':CL.sub?' · <b style="color:var(--g)">مسؤول ثانوي</b>':''}</p><div class="row"><button class="btn" type="button" data-a="apwmail">تغيير كلمة السر (رابط إلى بريدي)</button><button class="btn d" type="button" data-a="asignout">تسجيل الخروج من هذا الجهاز</button></div>${CL.admin||CL.sub?'<h3 style="margin-top:26px">المفتشون المصرَّح لهم</h3><div id="adm"><p class="muted">جارٍ التحميل…</p></div>':''}`}
+let SUB=null;
 async function admLoad(){const box=$('#adm');if(!box)return;try{const t=await token();const r=await fb(fsRoot()+'/allowed?pageSize=300',{headers:{Authorization:'Bearer '+t}});
+ try{const d=await fsGet('config/sub',t);SUB=d?fromF(d):null}catch(x){SUB=null}const me=em(CL.email),sube=SUB&&SUB.e;
  const L=(r.documents||[]).map(d=>({e:decodeURIComponent(d.name.split('/').pop()),n:(d.fields&&d.fields.n&&d.fields.n.stringValue)||'',m:(d.fields&&d.fields.m&&d.fields.m.stringValue)||''})).sort((a,b)=>a.n.localeCompare(b.n,'ar'));
  box.innerHTML=`<p class="muted" style="margin:0 0 8px">لا يستطيع استعمال البرنامج إلا من كان بريده في هذه القائمة. الحذف يوقف وصوله عند أول اتصال له بالإنترنت.</p><form id="admf" class="fg" onsubmit="return false"><label class="f">البريد الإلكتروني<input name="e" type="email" style="direction:ltr"></label><label class="f">اسم ولقب المفتش<input name="n"></label><label class="f">المادة<input name="m"></label></form><button class="btn p" type="button" data-a="admadd">+ تصريح</button>
- ${L.length?`<table class="t stack" style="margin-top:12px"><thead><tr><th>المفتش</th><th>المادة</th><th>البريد</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.m)}</td><td style="direction:ltr;text-align:right">${esc(x.e)}</td><td><button class="btn s d" type="button" data-a="admdel" data-e="${esc(x.e)}">سحب التصريح</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="margin-top:10px">لا أحد في القائمة بعد.</p>'}`}
+ <div class="due" style="margin-top:14px;border-color:var(--g)"><b>المسؤول الثانوي:</b> ${sube?esc(((L.find(x=>x.e===sube)||{}).n||SUB.n||'')+' ')+'<span style="direction:ltr;display:inline-block">'+esc(sube)+'</span>'+(CL.admin?' <button class="btn s d" type="button" data-a="subdel">إلغاء</button>':''):'لا أحد'}
+ <div class="muted">${CL.admin?'مسؤول ثانوي واحد فقط: يستطيع إضافة وسحب تصريحات المفتشين، ولا يستطيع تعيين مسؤولين ولا المساس بالمسؤول الرئيسي. عيّنه بزر «تعيين مسؤولا ثانويا» في القائمة.':'أنت المسؤول الثانوي: تضيف وتسحب تصريحات المفتشين فقط.'}</div></div>
+ ${L.length?`<table class="t stack" style="margin-top:12px"><thead><tr><th>المفتش</th><th>المادة</th><th>البريد</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.m)}</td><td style="direction:ltr;text-align:right">${esc(x.e)}</td><td><div class="row">${CL.admin&&x.e!==sube?`<button class="btn s" type="button" data-a="subset" data-e="${esc(x.e)}" data-n="${esc(x.n)}">تعيين مسؤولا ثانويا</button>`:''}${x.e===sube?'<b style="color:var(--g)">مسؤول ثانوي</b>':''}${CL.admin||(x.e!==me&&x.e!==sube)?`<button class="btn s d" type="button" data-a="admdel" data-e="${esc(x.e)}">سحب التصريح</button>`:''}</div></td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="margin-top:10px">لا أحد في القائمة بعد.</p>'}`}
  catch(x){box.innerHTML='<p class="lerr">تعذّر تحميل القائمة: '+esc(String(x.message||x))+'</p>'}}
 async function admPut(e,n,m){const t=await token();await fb(fsRoot()+'/allowed/'+encodeURIComponent(em(e)),{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({fields:{n:{stringValue:n||''},m:{stringValue:m||''},at:{integerValue:String(Date.now())}}})})}
 async function admDel(e){const t=await token();const r=await fetch(fsRoot()+'/allowed/'+encodeURIComponent(e),{method:'DELETE',headers:{Authorization:'Bearer '+t}});if(!r.ok)throw new Error(String(r.status))}

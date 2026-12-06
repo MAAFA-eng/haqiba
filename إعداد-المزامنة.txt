@@ -13,7 +13,7 @@
 2) قاعدة البيانات — (تم)
    Firestore Database ← Créer une base de données ← europe-west1 ← mode production.
 
-3) قواعد الحماية — نسخة 1.1.0 (مهم: استبدل القواعد القديمة كلها بهذه، وإلا لن يعمل «التواصل» مع الأساتذة)
+3) قواعد الحماية — نسخة 1.2.0 (مهم: استبدل القواعد القديمة كلها بهذه، وإلا لن يعمل «التواصل» مع الأساتذة)
    Firestore Database ← Règles ← امسح كل النص والصق هذا ← Publier:
 
 rules_version = '2';
@@ -31,6 +31,11 @@ service cloud.firestore {
     function isAllowed() {
       return signedIn() && (isAdmin() || exists(/databases/$(database)/documents/allowed/$(myEmail())));
     }
+    function isSub() {
+      return signedIn() && exists(/databases/$(database)/documents/allowed/$(myEmail()))
+        && exists(/databases/$(database)/documents/config/sub)
+        && get(/databases/$(database)/documents/config/sub).data.e == myEmail();
+    }
     function isTeacher() {
       return signedIn() && exists(/databases/$(database)/documents/tallowed/$(myEmail()));
     }
@@ -44,7 +49,13 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == uid && isAllowed();
     }
     match /allowed/{email} {
-      allow read: if signedIn() && (isAdmin() || myEmail() == email);
+      allow read: if signedIn() && (isAdmin() || isSub() || myEmail() == email);
+      allow write: if isAdmin() || (isSub() && email != myEmail()
+        && email != get(/databases/$(database)/documents/config/sub).data.e
+        && !exists(/databases/$(database)/documents/admins/$(email)));
+    }
+    match /config/{doc} {
+      allow read: if signedIn();
       allow write: if isAdmin();
     }
     match /admins/{email} {
@@ -94,6 +105,14 @@ service cloud.firestore {
    - الأستاذ يضغط «أعد التحقق» فيدخل إلى واجهة الأستاذ (رسائل مفتشه فقط).
    - الأستاذ مرتبط بمفتش واحد؛ إن كان مضافا عند مفتش آخر تظهر رسالة «مرتبط بمفتش آخر».
    - الأستاذ لا يرى إلا ما أرسله إليه مفتشه، ولا يرى بيانات المفتش ولا الأساتذة الآخرين.
+
+7) المسؤول الثانوي (من النسخة 1.2.0) — لا يحتاج أي عمل في Firebase بعد لصق القواعد
+   - أنت (المسؤول الرئيسي): الإعدادات ← «المفتشون المصرَّح لهم» ← «تعيين مسؤولا ثانويا» أمام اسم المفتش.
+   - مسؤول ثانوي واحد فقط؛ تعيين آخر يحلّ محلّه، و«إلغاء» يسحب منه الصلاحية.
+   - هو يستطيع: إضافة وسحب تصريحات المفتشين.
+   - لا يستطيع (والخادم نفسه يمنعه، لا الواجهة فقط): تعيين أو إلغاء مسؤول، المساس بالمسؤول
+     الرئيسي، ولا سحب تصريحه هو.
+   - سحب تصريحه كمفتش يُلغي صفته كمسؤول ثانوي تلقائيا.
 
 ملاحظات
 - أول دخول على كل جهاز يحتاج إنترنت؛ بعدها يعمل البرنامج دون إنترنت.
