@@ -205,7 +205,8 @@ const ET={
  train:{n:'تكوين',c:'#a85a14',subs:['ندوة تربوية','يوم دراسي','حصة تطبيقية','تدريب','ملتقى','يوم تكويني']},
  exam:{n:'امتحانات',c:'#6b3fa0',subs:['امتحان التثبيت (ش.ك.أ)','إعداد مواضيع','امتحان شفهي','تصحيح','إشراف على مركز']},
  meet:{n:'اجتماع',c:'#4a5560',subs:['اجتماع محلي','جلسة عمل مع الإدارة المركزية','اجتماع بمديرية التربية']},
- other:{n:'أخرى',c:'#8a8f8c',subs:['مهمة','تحقيق','موعد']}
+ other:{n:'أخرى',c:'#8a8f8c',subs:['مهمة','تحقيق','موعد']},
+ rep:{n:'تقرير محرَّر',c:'#7a4b1e',subs:['التقرير التربوي','تقرير عن نشاط تكويني']}
 };
 const REM={'':'بدون تذكير','0':'يوم الموعد','1':'قبل يوم','2':'قبل يومين','7':'قبل أسبوع'};
 const evTitle=e=>e.title||ET[e.type]?.subs[e.sub]||ET[e.type]?.n||'موعد';
@@ -451,6 +452,7 @@ function go(){const h=location.hash.slice(1);view=['home','agenda','docs','regis
 window.addEventListener('hashchange',go);
 document.addEventListener('click',e=>{const a=e.target.closest('a[href*="#"]');if(!a)return;const h=(a.getAttribute('href')||'').split('#').pop();if(!['home','agenda','docs','registry','settings','editor','comm','teacher'].includes(h))return;e.preventDefault();if(location.hash!=='#'+h)location.hash=h;else go()},true);
 function render(){
+ try{if(S.docs.length){const fk='hqiba-docev:'+(LOCAL&&CL.uid||'x');if(!localStorage.getItem(fk)){localStorage.setItem(fk,'1');S.docs.filter(x=>DOC2EV[x.tpl]&&!S.events.some(e=>e.id==='doc-'+x.id)).forEach(docEvent)}}}catch(x){}
  if(LOCAL&&CL.role==='teacher')view='teacher';else if(view==='teacher')view='home';
  $('#tabs').innerHTML=tabsHTML();
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+view));
@@ -463,7 +465,7 @@ function evItem(e,opts={}){const t=ET[e.type]||ET.other,d=pd(e.date);
  return `<li class="${e.done?'done':''}"><div class="dd"><b>${d.getDate()}</b><small>${MON[d.getMonth()]}<br>${DAY[d.getDay()]}</small></div>
  <div><div><span class="tag" style="background:${t.c}">${t.n}</span>${e.t1?'<b>'+esc(e.t1)+(e.t2?' – '+esc(e.t2):'')+'</b>':''}</div><div class="t">${esc(evTitle(e))}</div>
  <div class="muted">${[e.teacher,e.school,e.place].filter(Boolean).map(esc).join(' · ')}${e.remind!==''&&e.remind!=null?' · تذكير '+REM[e.remind]:''}</div></div>
- <div class="acts row">${LOCAL&&CL.uid&&CL.role!=='teacher'&&(e.type==='insp'||e.type==='train')?`<button class="btn s" data-a="evnotify" data-id="${e.id}">${e.type==='insp'?'إعلام الأستاذ':'دعوة الأساتذة'}</button>`:''}${(EV2DOC[e.type]||[]).map(k=>`<button class="btn s" data-a="evdoc" data-id="${e.id}" data-t="${k}">${T[k].n}</button>`).join('')}
+ <div class="acts row">${LOCAL&&CL.uid&&CL.role!=='teacher'&&(e.type==='insp'||e.type==='train')?`<button class="btn s" data-a="evnotify" data-id="${e.id}">${e.type==='insp'?'إعلام الأستاذ':'دعوة الأساتذة'}</button>`:''}${e.doc&&S.docs.some(x=>x.id===e.doc)?`<button class="btn s p" data-a="opendoc" data-id="${esc(e.doc)}">فتح التقرير</button>`:''}${(EV2DOC[e.type]||[]).map(k=>`<button class="btn s" data-a="evdoc" data-id="${e.id}" data-t="${k}">${T[k].n}</button>`).join('')}
  <button class="btn s" data-a="evdone" data-id="${e.id}">${e.done?'إلغاء الإنجاز':'تم ✓'}</button><button class="btn s" data-a="evedit" data-id="${e.id}">تعديل</button></div></li>`}
 function rHome(){
  const t=today(),wk=addD(t,7),due=dueReminders();const up=sortEv(S.events.filter(e=>e.date>=t&&e.date<=wk));
@@ -574,7 +576,14 @@ function pv(){const sh=$('#sheet');if(!sh)return;sh.innerHTML=T[ED.tpl].render(E
 function fitPv(){const p=$('#pv'),w=$('#pvw'),sh=$('#sheet');if(!p||!sh)return;const s=Math.min(1,(p.clientWidth-28)/sh.offsetWidth);w.style.transform='scale('+s+')';w.style.height=sh.offsetHeight*s+'px';w.style.width=sh.offsetWidth*s+'px'}
 const pvRO=new ResizeObserver(()=>fitPv());pvRO.observe(document.body);
 function saveDoc(){const now=new Date().toISOString();const ex=S.docs.find(x=>x.id===ED.id);if(!ex&&T[ED.tpl].fields.some(f=>f.k==='num'))bumpNum();
- const item={id:ED.id||uid(),tpl:ED.tpl,title:ED.title||T[ED.tpl].n,data:ED.d,created:ex?.created||now,updated:now};ED.id=item.id;save('d',item);ED.dirty=false;toast('حُفظت الوثيقة في الأرشيف')}
+ const item={id:ED.id||uid(),tpl:ED.tpl,title:ED.title||T[ED.tpl].n,data:ED.d,created:ex?.created||now,updated:now};ED.id=item.id;save('d',item);ED.dirty=false;
+ const ev=docEvent(item);toast(ev?'حُفظت الوثيقة في الأرشيف وفي المواعيد ('+fd(ev.date)+')':'حُفظت الوثيقة في الأرشيف')}
+/* reports are also logged in the agenda on their writing date */
+const DOC2EV={tarbawi:{k:'inspDate',sub:0},takwini:{k:'wdate',sub:1}};
+function docEvent(doc){const m=DOC2EV[doc.tpl];if(!m)return null;const d=doc.data||{};const date=d[m.k]||(doc.updated||'').slice(0,10)||today();const id='doc-'+doc.id;const old=S.events.find(x=>x.id===id);
+ const ev=Object.assign({},old||{remind:''},{id,type:'rep',sub:m.sub,date,doc:doc.id,title:doc.title||T[doc.tpl].n,
+  teacher:doc.tpl==='tarbawi'?(d.name||''):'',school:doc.tpl==='tarbawi'?(d.school||''):'',place:doc.tpl==='takwini'?(d.place||''):''});
+ save('e',ev);return ev}
 
 /* ---------- export ---------- */
 const DOCCSS=()=>$('#doccss').textContent;
@@ -758,7 +767,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  case 'newdoc':{const k=b.dataset.t;if(b.dataset.tid){const d=T[k].init();tarbTeacher(d,S.teachers.find(t=>t.id===b.dataset.tid));openEditor(k,d,null,T[k].n+' — '+d.name)}else newDoc(k);break}
  case 'opendoc':{const d=S.docs.find(x=>x.id===id);openEditor(d.tpl,JSON.parse(JSON.stringify(d.data)),d.id,d.title);break}
  case 'dupdoc':{const d=S.docs.find(x=>x.id===id);openEditor(d.tpl,JSON.parse(JSON.stringify(d.data)),null,d.title+' (نسخة)');break}
- case 'deldoc':if(b.dataset.c){del('d',id);toast('حُذفت الوثيقة');rDocs()}else{b.dataset.c=1;b.textContent='تأكيد الحذف؟'}break;
+ case 'deldoc':if(b.dataset.c){del('d',id);if(S.events.some(x=>x.id==='doc-'+id))del('e','doc-'+id);toast('حُذفت الوثيقة');rDocs()}else{b.dataset.c=1;b.textContent='تأكيد الحذف؟'}break;
  case 'docsave':saveDoc();break;
  case 'pdf':b.disabled=true;await exportPDF();b.disabled=false;break;
  case 'word':b.disabled=true;await exportWord();b.disabled=false;break;
@@ -779,7 +788,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 /* ---------- cloud sync (Firebase, optional, standalone only) ---------- */
 const CLOUD_DEFAULT='AIzaSyBW67uPgAIJHxRFM8NcT0PhT4bngE39Ezc|haqibat-almoufattich';
 /* ---------- version & updates ---------- */
-const APP_VERSION='1.3.0';
+const APP_VERSION='1.4.0';
 const UPDATE_URL='https://maafa-eng.github.io/haqiba/'; // رابط الموقع المستضاف (مجلد pwa)، مثال: https://haqiba.netlify.app/
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const BKP='<b>قبل التحديث:</b> احفظ نسخة من بياناتك: <button class="btn s" type="button" data-a="backup">حفظ قاعدة البيانات في ملف</button>';

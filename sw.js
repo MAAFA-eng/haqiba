@@ -1,5 +1,5 @@
 // غيّر رقم الإصدار هنا مع كل تحديث للبرنامج
-const VERSION='1.3.0';
+const VERSION='1.4.0';
 const C='hqiba-'+VERSION,FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
