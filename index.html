@@ -11,6 +11,7 @@
 
 
 
+
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Kufi+Arabic:wght@600;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -748,14 +749,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  switch(a){
  case 'close':closeM();break;
  case 'logout':logout();break;
- case 'refref':await refsLoad();if(CL.admin)usageLoad();toast('تم التحديث');break;
+ case 'refref':await refsLoad();if((CL.admin||CL.sub))usageLoad();toast('تم التحديث');break;
  case 'refopen':{const m=REFS.list.find(x=>x.id===id);if(!m)break;b.disabled=true;try{let bl=await idbGet('ref-'+m.id);if(!bl){toast('جارٍ جلب الملف…');bl=await chunkDown('/reffiles/',m);await idbPut('ref-'+m.id,bl)}await saveFile(m.name||((m.title||'مرجع')+'.pdf'),bl)}catch(x){toast(/offline|fetch/i.test(String(x.message))?'يلزم الاتصال بالإنترنت لأول فتح لهذا الملف':'تعذّر: '+x.message)}b.disabled=false;break}
  case 'refadd':{const f=$('#reff');const o=Object.fromEntries(new FormData(f));const fl=f.file.files[0];
   if(!fl){toast('اختر ملف PDF');break}if(!/pdf$/i.test(fl.type)&&!/\.pdf$/i.test(fl.name)){toast('الملف يجب أن يكون PDF');break}if(fl.size>10*1024*1024){toast('الملف أكبر من 10 ميغا');break}if(!o.title.trim()){toast('اكتب الموضوع');break}
   b.disabled=true;const id=uid()+uid();try{$('#refprog').textContent='جارٍ الرفع… ('+fsize(fl.size)+')';const n=await chunkUp('/reffiles/',id,fl);
    const m={t:o.t,num:o.num.trim(),date:o.date,title:o.title.trim(),desc:o.desc.trim(),name:fl.name,size:fl.size,type:'application/pdf',n,at:Date.now()};
    await fsq('/refs/'+id,{method:'PATCH',body:JSON.stringify(toF(m))});try{await idbPut('ref-'+id,fl)}catch(x){}REFS.list.push(Object.assign({id},m));lsSet('hqiba-refs',REFS);f.reset();$('#refprog').textContent='';toast('رُفع المرجع');refsList();usageLoad()}
-  catch(x){$('#refprog').textContent='';toast('تعذّر الرفع: '+(/PERMISSION/.test(x.message)?'انشر قواعد الحماية الجديدة (المسؤول الرئيسي فقط يرفع)':x.message))}b.disabled=false;break}
+  catch(x){$('#refprog').textContent='';toast('تعذّر الرفع: '+(/PERMISSION/.test(x.message)?'انشر قواعد الحماية الجديدة (المسؤولان فقط يرفعان)':x.message))}b.disabled=false;break}
  case 'refdel':{if(!b.dataset.c){b.dataset.c=1;b.textContent='تأكيد الحذف؟';break}const m=REFS.list.find(x=>x.id===id);if(!m)break;
   try{await fsq('/refs/'+id,{method:'DELETE'});for(let i=0;i<(m.n||1);i++)try{await fsq('/reffiles/'+id+'_'+i,{method:'DELETE'})}catch(x){}try{await idbDel('ref-'+id)}catch(x){}
    REFS.list=REFS.list.filter(x=>x.id!==id);lsSet('hqiba-refs',REFS);toast('حُذف المرجع');refsList();usageLoad()}catch(x){toast('تعذّر: '+x.message)}break}
@@ -843,7 +844,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 /* ---------- cloud sync (Firebase, optional, standalone only) ---------- */
 const CLOUD_DEFAULT='AIzaSyBW67uPgAIJHxRFM8NcT0PhT4bngE39Ezc|haqibat-almoufattich';
 /* ---------- version & updates ---------- */
-const APP_VERSION='1.7.0';
+const APP_VERSION='1.7.1';
 const UPDATE_URL='https://maafa-eng.github.io/haqiba/'; // رابط الموقع المستضاف (مجلد pwa)، مثال: https://haqiba.netlify.app/
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const BKP='<b>قبل التحديث:</b> احفظ نسخة من بياناتك: <button class="btn s" type="button" data-a="backup">حفظ قاعدة البيانات في ملف</button>';
@@ -997,20 +998,20 @@ async function chunkDown(base,m){if(!navigator.onLine)throw new Error('offline')
 async function refsLoad(){if(!LOCAL||!CL.uid||!navigator.onLine)return;try{const r=await fsq('/refs?pageSize=500');REFS={list:(r.documents||[]).map(fromF),at:Date.now()};lsSet('hqiba-refs',REFS);if(view==='refs')refsList()}catch(e){if(view==='refs'&&$('#reflist'))$('#reflist').insertAdjacentHTML('afterbegin','<p class="lerr">تعذّر التحديث من الخادم'+(/PERMISSION/.test(e.message)?': انشر قواعد الحماية الجديدة':'')+'.</p>')}}
 function refsList(){const b=$('#reflist');if(!b)return;const q=refQ.trim();const se=$('#reft');if(se){const cnt=t=>REFS.list.filter(x=>x.t===t).length;se.innerHTML=`<option value="">كل الأنواع (${REFS.list.length})</option>`+RT.map(t=>`<option ${refT===t?'selected':''} value="${t}">${t} (${cnt(t)})</option>`).join('')}
  const L=REFS.list.filter(x=>(!refT||x.t===refT)&&(!q||[x.title,x.num,x.t,x.desc].join(' ').includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));
- b.innerHTML=L.length?`<table class="t stack"><thead><tr><th>النوع</th><th>الرقم</th><th>التاريخ</th><th>الموضوع</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td data-l="النوع"><span class="tag" style="background:#0b5a3a">${esc(x.t)}</span></td><td data-l="الرقم">${esc(x.num||'')}</td><td data-l="التاريخ">${esc(x.date?fd(x.date):'')}</td><td data-l="الموضوع"><b>${esc(x.title||'')}</b>${x.desc?`<div class="muted">${esc(x.desc)}</div>`:''}<div class="muted">${esc(x.name||'')} · ${fsize(x.size||0)}</div></td><td><div class="row"><button class="btn s p" data-a="refopen" data-id="${esc(x.id)}">فتح PDF</button>${CL.admin?`<button class="btn s d" data-a="refdel" data-id="${esc(x.id)}">حذف</button>`:''}</div></td></tr>`).join('')}</tbody></table>`:`<div class="empty">${REFS.list.length?'لا نتائج.':'لا مراجع بعد.'+(CL.admin?' أضفها من النموذج.':' يضيفها المسؤول.')}</div>`}
+ b.innerHTML=L.length?`<table class="t stack"><thead><tr><th>النوع</th><th>الرقم</th><th>التاريخ</th><th>الموضوع</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td data-l="النوع"><span class="tag" style="background:#0b5a3a">${esc(x.t)}</span></td><td data-l="الرقم">${esc(x.num||'')}</td><td data-l="التاريخ">${esc(x.date?fd(x.date):'')}</td><td data-l="الموضوع"><b>${esc(x.title||'')}</b>${x.desc?`<div class="muted">${esc(x.desc)}</div>`:''}<div class="muted">${esc(x.name||'')} · ${fsize(x.size||0)}</div></td><td><div class="row"><button class="btn s p" data-a="refopen" data-id="${esc(x.id)}">فتح PDF</button>${(CL.admin||CL.sub)?`<button class="btn s d" data-a="refdel" data-id="${esc(x.id)}">حذف</button>`:''}</div></td></tr>`).join('')}</tbody></table>`:`<div class="empty">${REFS.list.length?'لا نتائج.':'لا مراجع بعد.'+((CL.admin||CL.sub)?' أضفها من النموذج.':' يضيفها المسؤول.')}</div>`}
 function rRefs(){const cnt=t=>REFS.list.filter(x=>x.t===t).length;
- $('#v-refs').innerHTML=`<div class="${CL.admin?'grid2':''}"><div>
+ $('#v-refs').innerHTML=`<div class="${(CL.admin||CL.sub)?'grid2':''}"><div>
  <div class="row"><h2>المراجع الرسمية</h2><span class="sp"></span><button class="btn s" data-a="refref">تحديث</button></div>
- <p class="muted" style="margin:4px 0 10px">أوامر، مراسيم، قرارات، تعليمات، مناشير… ${CL.admin?'أنت تضيفها، وتظهر لكل الحسابات للقراءة فقط.':'للقراءة فقط، يضيفها المسؤول.'}</p>
+ <p class="muted" style="margin:4px 0 10px">أوامر، مراسيم، قرارات، تعليمات، مناشير… ${(CL.admin||CL.sub)?'أنت تضيفها، وتظهر لكل الحسابات للقراءة فقط.':'للقراءة فقط، يضيفها المسؤول.'}</p>
  <div class="row" style="margin-bottom:10px"><input id="refq" placeholder="بحث بالموضوع أو الرقم" value="${esc(refQ)}" style="max-width:260px"><select id="reft" style="max-width:200px"><option value="">كل الأنواع (${REFS.list.length})</option>${RT.map(t=>`<option ${refT===t?'selected':''} value="${t}">${t} (${cnt(t)})</option>`).join('')}</select></div>
  <div id="reflist"></div></div>
- ${CL.admin?`<div><h3>إضافة مرجع (PDF)</h3><form id="reff" class="fg" onsubmit="return false" style="margin-top:8px">
+ ${(CL.admin||CL.sub)?`<div><h3>إضافة مرجع (PDF)</h3><form id="reff" class="fg" onsubmit="return false" style="margin-top:8px">
   <label class="f">النوع<select name="t">${RT.map(t=>`<option>${t}</option>`).join('')}</select></label><label class="f">الرقم<input name="num" placeholder="مثال: 08-04"></label>
   <label class="f">التاريخ<input type="date" name="date"></label><label class="f">الملف (PDF، حتى 10 ميغا)<input type="file" name="file" accept="application/pdf,.pdf"></label>
   <label class="f w">الموضوع / العنوان<input name="title"></label><label class="f w">ملاحظة (اختياري)<textarea name="desc" rows="2"></textarea></label></form>
   <button class="btn p" data-a="refadd">رفع المرجع</button><div id="refprog" class="muted" style="margin-top:6px"></div>
   <h3 style="margin-top:26px">المساحة المستعملة في Firebase</h3><div id="usebox"><p class="muted">جارٍ الحساب…</p></div></div>`:''}</div>`;
- $('#refq').oninput=e=>{refQ=e.target.value;refsList()};$('#reft').onchange=e=>{refT=e.target.value;refsList()};refsList();refsLoad();if(CL.admin)usageLoad()}
+ $('#refq').oninput=e=>{refQ=e.target.value;refsList()};$('#reft').onchange=e=>{refT=e.target.value;refsList()};refsList();refsLoad();if((CL.admin||CL.sub))usageLoad()}
 /* usage: each account reports its own size; only the main admin reads the totals */
 let usT=0;function usageReport(){if(!LOCAL||!CL.uid||CL.role==='teacher')return;clearTimeout(usT);usT=setTimeout(async()=>{try{const f=S.events.flatMap(e=>e.files||[]).reduce((a,x)=>a+(x.size||0),0);const d=new Blob([JSON.stringify({p:S.profile,t:S.teachers,s:S.schools,e:S.events,d:S.docs})]).size;
  await fsq('/usage/'+CL.uid,{method:'PATCH',body:JSON.stringify(toF({f,d,e:em(CL.email),n:P().name||'',at:Date.now()}))})}catch(e){}},4000)}
