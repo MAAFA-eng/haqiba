@@ -13,7 +13,7 @@
 2) قاعدة البيانات — (تم)
    Firestore Database ← Créer une base de données ← europe-west1 ← mode production.
 
-3) قواعد الحماية — نسخة 1.3.0 (مهم: استبدل القواعد القديمة كلها بهذه، وإلا لن يعمل «التواصل» مع الأساتذة)
+3) قواعد الحماية — نسخة 1.6.0 (مهم: استبدل القواعد القديمة كلها بهذه، وإلا لن يعمل «التواصل» مع الأساتذة)
    Firestore Database ← Règles ← امسح كل النص والصق هذا ← Publier:
 
 rules_version = '2';
@@ -45,7 +45,7 @@ service cloud.firestore {
     function myTeacherMsg(d) {
       return d.teacher == myEmail() && isTeacher() && d.insp == myInsp();
     }
-    match /users/{uid}/items/{item} {
+    match /users/{uid}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == uid && isAllowed();
     }
     match /allowed/{email} {

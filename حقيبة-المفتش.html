@@ -365,7 +365,7 @@ T.khitta={n:'مشروع مخطط التكوين أثناء الخدمة',d:'جد
   <table class="nb" style="margin-top:12pt"><tr><td style="width:55%"></td><td class="b">مفتش التربية الوطنية المادة: ${v(d.subject)}<br>اللقب والاسم: ${v(d.insp)}</td></tr></table>`}};
 T.takwini={n:'تقرير عن نشاط تكويني',d:'يرسل إلى مديرية التكوين بعد كل عملية',
  init:()=>({refNum:'',refDate:'',kind:'',org:'ولائي',subject:P().subject||'',place:'',insp:P().name||'',when:'',from:'',to:'',city:P().city||'',wdate:today(),fr:[{}],tr:[{}]}),
- fields:[pickEvent(['train'],(d,e)=>{d.kind=ET.train.subs[e.sub]||'';d.place=[e.place,e.school].filter(Boolean).join(' — ');d.from=e.date;d.to=e.end||e.date;d.when=longD(e.date)+(e.t1?' على الساعة '+e.t1:'');d.trE=e.count||'';d.topics=e.title||''}),
+ fields:[pickEvent(['train'],(d,e)=>{d.kind=ET.train.subs[e.sub]||'';d.place=[e.place,e.school].filter(Boolean).join(' — ');d.from=e.date;d.to=e.end||e.date;d.when=longD(e.date)+(e.t1?' على الساعة '+e.t1:'');d.trE=e.count||'';d.topics=e.content||e.title||''}),
   F('refNum','رقم مراسلة المصادقة على البرنامج'),F('refDate','بتاريخ','date'),F('kind','نوع العملية'),F('org','مستوى التنظيم','sel',{o:['ولائي','جهوي','وطني']}),F('subject','المادة'),F('place','المكان'),
   F('insp','المسؤول (م.ت.و)'),F('when','نهار (التاريخ والساعة)'),F('from','دامت من','date'),F('to','إلى','date'),F('city','حرر بـ'),F('wdate','في','date'),
   SEC('معطيات إحصائية'),F('frE','المؤطرون: العدد المقدر','num'),F('frP','العدد الحاضر','num'),
@@ -489,7 +489,7 @@ const paperIco=c=>`<svg viewBox="0 0 34 42" aria-hidden="true"><path d="M2 2h22l
 function evItem(e,opts={}){const t=ET[e.type]||ET.other,d=pd(e.date);
  return `<li class="${e.done?'done':''}"><div class="dd"><b>${d.getDate()}</b><small>${MON[d.getMonth()]}<br>${DAY[d.getDay()]}</small></div>
  <div><div><span class="tag" style="background:${t.c}">${t.n}</span>${e.t1?'<b>'+esc(e.t1)+(e.t2?' – '+esc(e.t2):'')+'</b>':''}</div><div class="t">${esc(evTitle(e))}</div>
- <div class="muted">${[e.teacher,e.school,e.place].filter(Boolean).map(esc).join(' · ')}${e.remind!==''&&e.remind!=null?' · تذكير '+REM[e.remind]:''}</div></div>
+ <div class="muted">${[e.teacher,e.school,e.place].filter(Boolean).map(esc).join(' · ')}${e.remind!==''&&e.remind!=null?' · تذكير '+REM[e.remind]:''}</div>${e.content?`<div class="muted" style="white-space:pre-wrap;max-height:4.5em;overflow:hidden">${esc(e.content)}</div>`:''}${(e.files||[]).length?`<div class="row" style="margin-top:4px">${e.files.map(x=>`<button class="btn s" data-a="fopen" data-f="${esc(x.id)}" data-e="${e.id}">📎 ${esc(x.name)}</button>`).join('')}</div>`:''}</div>
  <div class="acts row">${LOCAL&&CL.uid&&CL.role!=='teacher'&&(e.type==='insp'||e.type==='train')?`<button class="btn s" data-a="evnotify" data-id="${e.id}">${e.type==='insp'?'إعلام الأستاذ':'دعوة الأساتذة'}</button>`:''}${e.doc&&S.docs.some(x=>x.id===e.doc)?`<button class="btn s p" data-a="opendoc" data-id="${esc(e.doc)}">فتح التقرير</button>`:''}${(EV2DOC[e.type]||[]).map(k=>`<button class="btn s" data-a="evdoc" data-id="${e.id}" data-t="${k}">${T[k].n}</button>`).join('')}
  <button class="btn s" data-a="evdone" data-id="${e.id}">${e.done?'إلغاء الإنجاز':'تم ✓'}</button><button class="btn s" data-a="evedit" data-id="${e.id}">تعديل</button></div></li>`}
 function rHome(){
@@ -544,11 +544,20 @@ function evForm(e){
  <label class="f">المكان<input name="place" value="${esc(e.place||'')}"></label><label class="f">عدد المشاركين<input type="number" name="count" value="${esc(e.count||'')}"></label>
  <label class="f">العلامة / النتيجة (للتفتيش)<input name="mark" value="${esc(e.mark||'')}"></label>
  <label class="f">التذكير<select name="remind">${Object.entries(REM).map(([k,x])=>`<option value="${k}" ${String(e.remind??'')===k?'selected':''}>${x}</option>`).join('')}</select></label>
+ <div class="w" id="trbox" style="display:${e.type==='train'?'grid':'none'};gap:10px;border:1px dashed var(--ln);border-radius:10px;padding:10px">
+  <label class="f">محتوى اليوم التكويني (المحاور، البرنامج، سير اليوم)<textarea name="content" rows="5">${esc(e.content||'')}</textarea></label>
+  <div><div class="muted">الملفات المرفقة (Word، PowerPoint، PDF… حتى 10 ميغا للملف)</div><div id="evfiles" class="row" style="margin:6px 0"></div>
+  <label class="btn s" style="cursor:pointer">+ إرفاق ملف<input type="file" id="evfin" multiple accept=".doc,.docx,.ppt,.pptx,.pps,.ppsx,.pdf,.xls,.xlsx,.odt,.odp,.txt,image/*" style="display:none"></label></div></div>
  <label class="f w">ملاحظات<textarea name="notes">${esc(e.notes||'')}</textarea></label>
  <div class="row w"><button class="btn p" type="submit">حفظ</button><button class="btn" type="button" data-a="close">إلغاء</button><span class="sp"></span>${e.id?`<button class="btn d" type="button" data-a="evdel" data-id="${e.id}">حذف</button>`:''}</div>
  </form>${dl('dls',S.schools.map(s=>s.name))}${dl('dlt',S.teachers.map(t=>t.name))}`);
- const f=$('#evf');f.type.onchange=()=>{f.sub.innerHTML=ET[f.type.value].subs.map((s,i)=>`<option value="${i}">${s}</option>`).join('')};
- f.onsubmit=ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData(f));o.sub=+o.sub;const n=Object.assign({},e,o,{id:e.id||uid()});save('e',n);
+ const f=$('#evf');f.type.onchange=()=>{f.sub.innerHTML=ET[f.type.value].subs.map((s,i)=>`<option value="${i}">${s}</option>`).join('');$('#trbox').style.display=f.type.value==='train'?'grid':'none'};
+ let EF=(e.files||[]).slice();const drawF=()=>{$('#evfiles').innerHTML=EF.length?EF.map(x=>`<span class="tag" style="background:#eef3ef;color:var(--ink);display:inline-flex;gap:6px;align-items:center;padding:4px 8px">📎 ${esc(x.name)} <small class="muted">${fsize(x.size)}</small><button type="button" class="btn s" data-a="fopen" data-f="${x.id}" style="padding:0 6px">فتح</button><button type="button" class="btn s d" data-rmf="${x.id}" style="padding:0 6px">×</button></span>`).join(''):'<span class="muted">لا ملفات.</span>';
+  $('#evfiles').querySelectorAll('[data-rmf]').forEach(b=>b.onclick=()=>{EF=EF.filter(x=>x.id!==b.dataset.rmf);drawF()})};drawF();FMETA=EF;
+ $('#evfin').onchange=async ev=>{for(const fl of ev.target.files){if(fl.size>10*1024*1024){toast('الملف «'+fl.name+'» أكبر من 10 ميغا');continue}
+   const id=uid()+uid();try{await idbPut(id,fl);EF.push({id,name:fl.name,size:fl.size,type:fl.type||'',at:Date.now()});FMETA=EF}catch(x){toast('تعذّر حفظ الملف على هذا الجهاز')}}ev.target.value='';drawF()};
+ f.onsubmit=ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData(f));o.sub=+o.sub;const n=Object.assign({},e,o,{id:e.id||uid()});
+  const gone=(e.files||[]).filter(x=>!EF.some(y=>y.id===x.id));if(EF.length||e.files)n.files=EF;save('e',n);gone.forEach(x=>fileDrop(x));fileQueue(EF.filter(x=>!(e.files||[]).some(y=>y.id===x.id)));
   if(n.type==='insp'&&n.mark&&n.teacher){const t=S.teachers.find(t=>t.name===n.teacher);if(t&&(!t.lastInsp||t.lastInsp<=n.date)){save('t',Object.assign({},t,{lastInsp:n.date,lastMark:n.mark}))}}
   calSel=n.date;closeM();toast('تم حفظ الموعد');render()};
 }
@@ -731,6 +740,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  switch(a){
  case 'close':closeM();break;
  case 'logout':logout();break;
+ case 'fopen':{const fid=b.dataset.f;const m=(FMETA||[]).find(x=>x.id===fid)||S.events.flatMap(x=>x.files||[]).find(x=>x.id===fid);if(!m)break;b.disabled=true;
+  try{let bl=await idbGet(fid);if(!bl){toast('جارٍ جلب الملف من الخادم…');bl=await fileDown(m);await idbPut(fid,bl)}await saveFile(m.name,bl)}catch(x){toast(/offline|fetch/i.test(String(x.message))?'الملف غير موجود على هذا الجهاز، ويلزم الاتصال بالإنترنت لجلبه':'تعذّر فتح الملف: '+x.message)}b.disabled=false;break}
  case 'cref':COMM.at=COMM.at||1;await commRefresh();toast('تم التحديث');break;
  case 'notifon':notifOn();break;
  case 'callt':document.querySelectorAll('#sendf input[name=to]').forEach(i=>i.checked=true);break;
@@ -781,7 +792,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  case 'chpw':{const o=Object.fromEntries(new FormData($('#cpf')));const a=P().auth;if(!a||await hashPw(o.old,a.salt)!==a.h){toast('كلمة السر الحالية غير صحيحة');break}if((o.p||'').length<4){toast('كلمة السر الجديدة قصيرة');break}const rc=await setAuth(o.u||a.u,o.p);modal(`<h3>تم تغيير بيانات الدخول</h3><p class="muted">رمز الاسترجاع الجديد، احتفظ به:</p><div class="code">${rc}</div><button class="btn p" data-a="close">حسنا</button>`);break}
  case 'evnew':evForm(b.dataset.d?{id:'',type:'insp',sub:0,date:b.dataset.d,remind:'1'}:null);break;
  case 'evedit':evForm(ev());break;
- case 'evdel':del('e',id);closeM();toast('حُذف الموعد');render();break;
+ case 'evdel':{const x=S.events.find(y=>y.id===id);(x&&x.files||[]).forEach(fileDrop)}del('e',id);closeM();toast('حُذف الموعد');render();break;
  case 'evdone':{const x=ev();save('e',Object.assign({},x,{done:!x.done}));render();break}
  case 'evdoc':newDoc(b.dataset.t,ev());break;
  case 'day':calSel=b.dataset.d;rAgenda();break;
@@ -813,7 +824,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 /* ---------- cloud sync (Firebase, optional, standalone only) ---------- */
 const CLOUD_DEFAULT='AIzaSyBW67uPgAIJHxRFM8NcT0PhT4bngE39Ezc|haqibat-almoufattich';
 /* ---------- version & updates ---------- */
-const APP_VERSION='1.5.0';
+const APP_VERSION='1.6.0';
 const UPDATE_URL='https://maafa-eng.github.io/haqiba/'; // رابط الموقع المستضاف (مجلد pwa)، مثال: https://haqiba.netlify.app/
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const BKP='<b>قبل التحديث:</b> احفظ نسخة من بياناتك: <button class="btn s" type="button" data-a="backup">حفظ قاعدة البيانات في ملف</button>';
@@ -861,7 +872,7 @@ async function cloudPush(t){for(const key of Object.keys(pend)){const it=localGe
   delete pend[key];lsSet(pendKey(),pend)}}
 let clBusy=false;
 async function cloudSync(pushOnly){if(!CL.uid||!CL.cfg||clBusy||CL.role==='teacher')return;if(!navigator.onLine){setSync('غير متصل بالإنترنت · محفوظ على الجهاز');return}clBusy=true;if(!pushOnly)setSync('جارٍ المزامنة…');
- try{const t=await token();if(!pushOnly)await cloudPull(t);await cloudPush(t);CL.at=Date.now();clSave();const d=new Date();setSync('متزامن ✓ '+pad(d.getHours())+':'+pad(d.getMinutes()))}
+ try{const t=await token();if(!pushOnly)await cloudPull(t);await cloudPush(t);CL.at=Date.now();clSave();fileFlush();const d=new Date();setSync('متزامن ✓ '+pad(d.getHours())+':'+pad(d.getMinutes()))}
  catch(e){const m=String(e.message||e);setSync(/^AUTH/.test(m)?'أعد الدخول إلى المزامنة (الإعدادات)':/PERMISSION/.test(m)?'المزامنة مرفوضة: راجع قواعد Firestore':'تعذّرت المزامنة · محفوظ على الجهاز');if(/^AUTH/.test(m)){CL.tok='';clSave()}}
  finally{clBusy=false}}
 window.addEventListener('online',()=>cloudSync());setInterval(()=>{if(document.visibilityState==='visible'&&lockMode==='open')cloudSync()},300000);
@@ -937,6 +948,25 @@ async function admPut(e,n,m){const t=await token();await fb(fsRoot()+'/allowed/'
 async function admDel(e){const t=await token();const r=await fetch(fsRoot()+'/allowed/'+encodeURIComponent(e),{method:'DELETE',headers:{Authorization:'Bearer '+t}});if(!r.ok)throw new Error(String(r.status))}
 
 
+
+/* ---------- attached files (IndexedDB on device + Firestore chunks when signed in) ---------- */
+let FMETA=null;const fsize=n=>n>1048576?(n/1048576).toFixed(1)+' م.ب':Math.max(1,Math.round(n/1024))+' ك.ب';
+let _idb;function idb(){return _idb=_idb||new Promise((ok,no)=>{const r=indexedDB.open('hqiba-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function idbOp(mode,fn){const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('f',mode);const r=fn(t.objectStore('f'));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})}
+const idbPut=(k,v)=>idbOp('readwrite',s=>s.put(v,k)),idbGet=k=>idbOp('readonly',s=>s.get(k)),idbDel=k=>idbOp('readwrite',s=>s.delete(k));
+const FCH=700*1024;const fpKey=()=>'hqiba-fpend:'+(CL&&CL.uid||'x');
+const b64=bl=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(bl)});
+function fileQueue(list){if(!LOCAL||!CL.uid||!list.length)return;const q=lsGet(fpKey(),[]);list.forEach(x=>{if(!q.some(y=>y.id===x.id))q.push({id:x.id,size:x.size})});lsSet(fpKey(),q);fileFlush()}
+let fBusy=false;async function fileFlush(){if(!LOCAL||!CL.uid||!CL.cfg||fBusy||!navigator.onLine)return;let q=lsGet(fpKey(),[]);if(!q.length)return;fBusy=true;
+ try{while(q.length){const x=q[0];const bl=await idbGet(x.id);if(bl){const n=Math.max(1,Math.ceil(bl.size/FCH));
+    for(let i=0;i<n;i++)await fsq('/users/'+CL.uid+'/files/'+x.id+'_'+i,{method:'PATCH',body:JSON.stringify({fields:{d:{bytesValue:await b64(bl.slice(i*FCH,(i+1)*FCH))},i:{integerValue:String(i)},n:{integerValue:String(n)}}})})}
+   q=lsGet(fpKey(),[]).filter(y=>y.id!==x.id);lsSet(fpKey(),q)}}
+ catch(e){}finally{fBusy=false}}
+async function fileDown(m){if(!LOCAL||!CL.uid||!CL.cfg)throw new Error('offline');if(!navigator.onLine)throw new Error('offline');const parts=[];let n=1;
+ for(let i=0;i<n;i++){const d=await fsq('/users/'+CL.uid+'/files/'+m.id+'_'+i);n=+d.fields.n.integerValue;const bin=atob(d.fields.d.bytesValue||'');const u=new Uint8Array(bin.length);for(let j=0;j<bin.length;j++)u[j]=bin.charCodeAt(j);parts.push(u)}
+ return new Blob(parts,{type:m.type||'application/octet-stream'})}
+async function fileDrop(m){try{await idbDel(m.id)}catch(e){}if(!LOCAL||!CL.uid||!CL.cfg)return;lsSet(fpKey(),lsGet(fpKey(),[]).filter(y=>y.id!==m.id));
+ try{const n=Math.max(1,Math.ceil((m.size||1)/FCH));for(let i=0;i<n;i++)await fsq('/users/'+CL.uid+'/files/'+m.id+'_'+i,{method:'DELETE'})}catch(e){}}
 /* ---------- teachers' accounts & messaging ---------- */
 const MT={visit:{n:'موعد زيارة',c:'#0b5a3a'},call:{n:'استدعاء',c:'#c8102e'},seminar:{n:'ندوة',c:'#a85a14'},report:{n:'تقرير',c:'#1f6f8b'},prog:{n:'البرنامج المنجز',c:'#6b3fa0'},msg:{n:'رسالة',c:'#4a5560'}};
 const toF=o=>{const f={};for(const [k,v] of Object.entries(o)){if(v==null)continue;f[k]=typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?{integerValue:String(Math.round(v))}:{stringValue:String(v)}}return{fields:f}};
