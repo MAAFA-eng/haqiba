@@ -143,6 +143,7 @@ label.f>input,label.f>select,label.f>textarea{margin-top:3px;color:var(--ink)}
  <section class="view" id="v-comm"></section>
  <section class="view" id="v-teacher"></section>
  <section class="view" id="v-refs"></section>
+ <section class="view" id="v-bank"></section>
 </main>
 <div class="mod" id="mod"><div class="box" id="modbox"></div></div>
 <div class="toast" id="toast"></div>
@@ -167,8 +168,8 @@ function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';cl
 
 /* ---------- state & storage ---------- */
 const LOCAL=true;
-const S={profile:{},teachers:[],schools:[],events:[],docs:[]};
-const KIND={t:'teachers',s:'schools',e:'events',d:'docs'};
+const S={profile:{},teachers:[],schools:[],events:[],docs:[],bank:[]};
+const KIND={t:'teachers',s:'schools',e:'events',d:'docs',b:'bank'};
 let col=null;const wq={};
 function cache(){try{localStorage.setItem(LOCAL&&typeof dataKey==='function'?dataKey():'hqiba',JSON.stringify(S))}catch(e){}}
 function remote(key,val){if(!col)return;wq[key]=(wq[key]||Promise.resolve()).then(()=>val===null?col.doc(key).delete():col.doc(key).set(val)).catch(e=>{toast(e&&e.code==='quota_exceeded'?'امتلأت مساحة الحفظ: احذف بعض الوثائق القديمة':'تعذّر الحفظ على الخادم، البيانات محفوظة على هذا الجهاز')})}
@@ -191,7 +192,7 @@ async function initStore(){
    if(Object.keys(S.profile).length)remote('profile',{k:'p',v:S.profile});
    for(const k in KIND)for(const it of S[KIND[k]])remote(k+'-'+it.id,{k,v:it});
   }else{
-   const N={profile:{},teachers:[],schools:[],events:[],docs:[]};
+   const N={profile:{},teachers:[],schools:[],events:[],docs:[],bank:[]};
    for(const d of snap.docs){const b=d.data();if(!b)continue;if(b.k==='p')N.profile=JSON.parse(JSON.stringify(b.v||{}));else if(KIND[b.k])N[KIND[b.k]].push(JSON.parse(JSON.stringify(b.v)))}
    Object.assign(S,N);cache();render();
   }
@@ -474,9 +475,9 @@ const EV2DOC={insp:['tarbawi','bitaqa'],visit:['bitaqa'],train:['tanzim','takwin
 
 /* ---------- router & render ---------- */
 let view='home';
-function go(){const h=location.hash.slice(1);view=['home','agenda','docs','registry','settings','editor','comm','teacher','refs'].includes(h)?h:'home';if(LOCAL&&CL.role==='teacher')view='teacher';else if(view==='teacher'||((view==='comm'||view==='refs')&&!LOCAL))view='home';if(view==='editor'&&!ED.tpl)view='docs';render()}
+function go(){const h=location.hash.slice(1);view=['home','agenda','docs','registry','settings','editor','comm','teacher','refs','bank'].includes(h)?h:'home';if(LOCAL&&CL.role==='teacher')view='teacher';else if(view==='teacher'||((view==='comm'||view==='refs')&&!LOCAL))view='home';if(view==='editor'&&!ED.tpl)view='docs';render()}
 window.addEventListener('hashchange',go);
-document.addEventListener('click',e=>{const a=e.target.closest('a[href*="#"]');if(!a)return;const h=(a.getAttribute('href')||'').split('#').pop();if(!['home','agenda','docs','registry','settings','editor','comm','teacher','refs'].includes(h))return;e.preventDefault();if(location.hash!=='#'+h)location.hash=h;else go()},true);
+document.addEventListener('click',e=>{const a=e.target.closest('a[href*="#"]');if(!a)return;const h=(a.getAttribute('href')||'').split('#').pop();if(!['home','agenda','docs','registry','settings','editor','comm','teacher','refs','bank'].includes(h))return;e.preventDefault();if(location.hash!=='#'+h)location.hash=h;else go()},true);
 function render(){
  try{if(S.docs.length){const fk='hqiba-docev:'+(LOCAL&&CL.uid||'x');if(!localStorage.getItem(fk)){localStorage.setItem(fk,'1');S.docs.filter(x=>DOC2EV[x.tpl]&&!S.events.some(e=>e.id==='doc-'+x.id)).forEach(docEvent)}}}catch(x){}
  if(LOCAL&&CL.role==='teacher')view='teacher';else if(view==='teacher')view='home';
@@ -484,7 +485,7 @@ function render(){
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+view));
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view||(view==='editor'&&a.dataset.v==='docs')));
  $('#who').textContent=LOCAL&&CL.role==='teacher'?[CL.tname,'أستاذ(ة)'].filter(Boolean).join(' · '):[P().name,instTitle()].filter(Boolean).join(' · ');
- ({home:rHome,agenda:rAgenda,docs:rDocs,registry:rReg,settings:rSet,editor:rEditor,comm:rComm,teacher:rTeacher,refs:rRefs})[view]();
+ ({home:rHome,agenda:rAgenda,docs:rDocs,registry:rReg,settings:rSet,editor:rEditor,comm:rComm,teacher:rTeacher,refs:rRefs,bank:rBank})[view]();
 }
 const paperIco=c=>`<svg viewBox="0 0 34 42" aria-hidden="true"><path d="M2 2h22l8 8v30H2z" fill="#fff" stroke="${c||'#0b5a3a'}" stroke-width="2"/><path d="M24 2v8h8" fill="none" stroke="${c||'#0b5a3a'}" stroke-width="2"/><path d="M8 16h18M8 21h18M8 26h12M8 31h15" stroke="#9fb0a6" stroke-width="2"/></svg>`;
 function evItem(e,opts={}){const t=ET[e.type]||ET.other,d=pd(e.date);
@@ -741,6 +742,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  switch(a){
  case 'close':closeM();break;
  case 'logout':logout();break;
+ case 'badd':{const f=$('#bankf');const o=Object.fromEntries(new FormData(f));const fl=[...f.file.files];if(!fl.length){toast('اختر ملفا');break}b.disabled=true;let n=0;const nw=[];
+  for(const x of fl){if(x.size>10*1024*1024){toast('«'+x.name+'» أكبر من 10 ميغا');continue}const fid=uid()+uid();try{await idbPut(fid,x)}catch(e){toast('تعذّر حفظ الملف على هذا الجهاز');continue}
+   const m={id:fid,name:x.name,size:x.size,type:x.type||'',at:Date.now()};nw.push(m);
+   save('b',{id:uid(),title:(fl.length===1&&o.title.trim())||(o.title.trim()?o.title.trim()+' — ':'')+(fl.length>1||!o.title.trim()?x.name.replace(/\.[^.]+$/,''):''),typ:o.typ,lvl:o.lvl.trim(),year:o.year.trim(),notes:o.notes.trim(),f:m,at:Date.now()});n++}
+  fileQueue(nw);usageReport();b.disabled=false;if(n){f.file.value='';f.title.value='';f.notes.value='';toast('أُضيف '+n+' ملف إلى بنك المواضيع');const keep={typ:o.typ,lvl:o.lvl,year:o.year};rBank();const g=$('#bankf');g.typ.value=keep.typ;g.lvl.value=keep.lvl;g.year.value=keep.year}break}
+ case 'bdel':{if(!b.dataset.c){b.dataset.c=1;b.textContent='تأكيد الحذف؟';break}const x=S.bank.find(y=>y.id===id);if(!x)break;if(x.f)fileDrop(x.f);del('b',id);usageReport();toast('حُذف');rBank();break}
  case 'refref':await refsLoad();if((CL.admin||CL.sub))usageLoad();toast('تم التحديث');break;
  case 'refopen':{const m=REFS.list.find(x=>x.id===id);if(!m)break;b.disabled=true;try{let bl=await idbGet('ref-'+m.id);if(!bl){toast('جارٍ جلب الملف…');bl=await chunkDown('/reffiles/',m);await idbPut('ref-'+m.id,bl)}await saveFile(m.name||((m.title||'مرجع')+'.pdf'),bl)}catch(x){toast(/offline|fetch/i.test(String(x.message))?'يلزم الاتصال بالإنترنت لأول فتح لهذا الملف':'تعذّر: '+x.message)}b.disabled=false;break}
  case 'refadd':{const f=$('#reff');const o=Object.fromEntries(new FormData(f));const fl=f.file.files[0];
@@ -752,7 +759,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  case 'refdel':{if(!b.dataset.c){b.dataset.c=1;b.textContent='تأكيد الحذف؟';break}const m=REFS.list.find(x=>x.id===id);if(!m)break;
   try{await fsq('/refs/'+id,{method:'DELETE'});for(let i=0;i<(m.n||1);i++)try{await fsq('/reffiles/'+id+'_'+i,{method:'DELETE'})}catch(x){}try{await idbDel('ref-'+id)}catch(x){}
    REFS.list=REFS.list.filter(x=>x.id!==id);lsSet('hqiba-refs',REFS);toast('حُذف المرجع');refsList();usageLoad()}catch(x){toast('تعذّر: '+x.message)}break}
- case 'fopen':{const fid=b.dataset.f;const m=(FMETA||[]).find(x=>x.id===fid)||S.events.flatMap(x=>x.files||[]).find(x=>x.id===fid);if(!m)break;b.disabled=true;
+ case 'fopen':{const fid=b.dataset.f;const m=(FMETA||[]).find(x=>x.id===fid)||S.events.flatMap(x=>x.files||[]).concat(S.bank.map(x=>x.f).filter(Boolean)).find(x=>x.id===fid);if(!m)break;b.disabled=true;
   try{let bl=await idbGet(fid);if(!bl){toast('جارٍ جلب الملف من الخادم…');bl=await fileDown(m);await idbPut(fid,bl)}await saveFile(m.name,bl)}catch(x){toast(/offline|fetch/i.test(String(x.message))?'الملف غير موجود على هذا الجهاز، ويلزم الاتصال بالإنترنت لجلبه':'تعذّر فتح الملف: '+x.message)}b.disabled=false;break}
  case 'cref':COMM.at=COMM.at||1;await commRefresh();toast('تم التحديث');break;
  case 'notifon':notifOn();break;
@@ -836,7 +843,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 /* ---------- cloud sync (Firebase, optional, standalone only) ---------- */
 const CLOUD_DEFAULT='AIzaSyBW67uPgAIJHxRFM8NcT0PhT4bngE39Ezc|haqibat-almoufattich';
 /* ---------- version & updates ---------- */
-const APP_VERSION='1.7.1';
+const APP_VERSION='1.8.0';
 const UPDATE_URL='https://maafa-eng.github.io/haqiba/'; // رابط الموقع المستضاف (مجلد pwa)، مثال: https://haqiba.netlify.app/
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const BKP='<b>قبل التحديث:</b> احفظ نسخة من بياناتك: <button class="btn s" type="button" data-a="backup">حفظ قاعدة البيانات في ملف</button>';
@@ -909,7 +916,7 @@ async function checkApproval(){const t=await token();const e=em(CL.email);let ad
  if(ok&&!admin)try{const d=await fsGet('config/sub',t);sub=!!d&&fromF(d).e===e}catch(x){}
  if(!ok)try{const d=await fsGet('tallowed/'+encodeURIComponent(e),t);if(d){const o=fromF(d);ok=true;role='teacher';ti={insp:o.insp,inspName:o.inspName||'',inspEmail:o.inspEmail||'',tname:o.n||''}}}catch(x){if(!/PERMISSION/.test(x.message))throw x}
  CL.acc=CL.acc||{};CL.acc[e]=Object.assign(CL.acc[e]||{},{ok,admin,sub,role,at:Date.now()},ti);Object.assign(CL,{admin,sub,role},ti);clSave();return ok}
-function loadUser(){Object.assign(S,{profile:{},teachers:[],schools:[],events:[],docs:[]});
+function loadUser(){Object.assign(S,{profile:{},teachers:[],schools:[],events:[],docs:[],bank:[]});
  let d=lsGet(dataKey(),null);if(!d&&!CL.legacy){d=lsGet('hqiba',null);CL.legacy=CL.uid;clSave()}
  if(d)Object.assign(S,d);const p=lsGet(pendKey(),null);pend=p||{};
  if(!p){for(const k in KIND)for(const it of S[KIND[k]])pend[k+'-'+it.id]=1;if(Object.keys(S.profile).length)pend.profile=1;lsSet(pendKey(),pend)}cache()}
@@ -940,7 +947,7 @@ function showAuth(mode){lockMode=mode;const f=$('#lockf');
   const fm=$('#lk');if(CL.email)fm.e.value=CL.email;fm.onsubmit=async ev=>{ev.preventDefault();const er=$('#lerr');try{await sendReset(fm.e.value.trim());er.style.color='var(--g)';er.textContent='أُرسل الرابط إلى بريدك (راجع أيضا البريد غير المرغوب فيه).'}catch(x){er.textContent=authMsg(String(x.message||x))}}}
  const fi=f.querySelector('input');fi&&fi.focus()}
 async function sendReset(email){await fb('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key='+encodeURIComponent(CL.cfg.k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestType:'PASSWORD_RESET',email})})}
-function signOutDevice(){const keep={cfg:CL.cfg,acc:CL.acc,legacy:CL.legacy,email:CL.email};CL=keep;clSave();COMM={teachers:[],msgs:[],seen:[],at:0};Object.assign(S,{profile:{},teachers:[],schools:[],events:[],docs:[]});pend={};try{sessionStorage.removeItem('hq-un')}catch(e){}$('#lock').classList.remove('off');showAuth('signin')}
+function signOutDevice(){const keep={cfg:CL.cfg,acc:CL.acc,legacy:CL.legacy,email:CL.email};CL=keep;clSave();COMM={teachers:[],msgs:[],seen:[],at:0};Object.assign(S,{profile:{},teachers:[],schools:[],events:[],docs:[],bank:[]});pend={};try{sessionStorage.removeItem('hq-un')}catch(e){}$('#lock').classList.remove('off');showAuth('signin')}
 function gateCloud(){if(lockMode==='open')return;let ss=null;try{ss=sessionStorage.getItem('hq-un')}catch(e){}const a=CL.uid&&(CL.acc||{})[em(CL.email)];
  if(ss&&a&&a.ok){loadUser();enterApp()}else if(!lockMode)showAuth('signin')}
 function acctHTML(){return `<h3 style="margin-top:26px">حسابك</h3><p>البريد: <b style="direction:ltr;display:inline-block">${esc(CL.email||'')}</b>${CL.admin?' · <b style="color:var(--g)">المسؤول الرئيسي</b>':CL.sub?' · <b style="color:var(--g)">مسؤول ثانوي</b>':''}</p><div class="row"><button class="btn" type="button" data-a="apwmail">تغيير كلمة السر (رابط إلى بريدي)</button><button class="btn d" type="button" data-a="asignout">تسجيل الخروج من هذا الجهاز</button></div>${CL.admin||CL.sub?'<h3 style="margin-top:26px">المفتشون المصرَّح لهم</h3><div id="adm"><p class="muted">جارٍ التحميل…</p></div>':''}`}
@@ -1005,7 +1012,7 @@ function rRefs(){const cnt=t=>REFS.list.filter(x=>x.t===t).length;
   <h3 style="margin-top:26px">المساحة المستعملة في Firebase</h3><div id="usebox"><p class="muted">جارٍ الحساب…</p></div></div>`:''}</div>`;
  $('#refq').oninput=e=>{refQ=e.target.value;refsList()};$('#reft').onchange=e=>{refT=e.target.value;refsList()};refsList();refsLoad();if((CL.admin||CL.sub))usageLoad()}
 /* usage: each account reports its own size; only the main admin reads the totals */
-let usT=0;function usageReport(){if(!LOCAL||!CL.uid||CL.role==='teacher')return;clearTimeout(usT);usT=setTimeout(async()=>{try{const f=S.events.flatMap(e=>e.files||[]).reduce((a,x)=>a+(x.size||0),0);const d=new Blob([JSON.stringify({p:S.profile,t:S.teachers,s:S.schools,e:S.events,d:S.docs})]).size;
+let usT=0;function usageReport(){if(!LOCAL||!CL.uid||CL.role==='teacher')return;clearTimeout(usT);usT=setTimeout(async()=>{try{const f=S.events.flatMap(e=>e.files||[]).concat(S.bank.map(x=>x.f).filter(Boolean)).reduce((a,x)=>a+(x.size||0),0);const d=new Blob([JSON.stringify({p:S.profile,t:S.teachers,s:S.schools,e:S.events,d:S.docs})]).size;
  await fsq('/usage/'+CL.uid,{method:'PATCH',body:JSON.stringify(toF({f,d,e:em(CL.email),n:P().name||'',at:Date.now()}))})}catch(e){}},4000)}
 async function usageLoad(){const b=$('#usebox');if(!b)return;try{const r=await fsq('/usage?pageSize=500');const U=(r.documents||[]).map(fromF);const RB=REFS.list.reduce((a,x)=>a+(x.size||0),0);
  const tot=U.reduce((a,x)=>a+(x.f||0)+(x.d||0),0)+RB,G=1024*1024*1024,pc=Math.min(100,tot/G*100);
@@ -1016,6 +1023,27 @@ async function usageLoad(){const b=$('#usebox');if(!b)return;try{const r=await f
  ${U.sort((a,b)=>((b.f||0)+(b.d||0))-((a.f||0)+(a.d||0))).map(x=>`<tr><td data-l="الحساب">${esc(x.n||'')}<div class="muted" style="direction:ltr;text-align:right">${esc(x.e||'')}</div></td><td data-l="البيانات">${fsize(x.d||0)}</td><td data-l="الملفات">${fsize(x.f||0)}</td></tr>`).join('')}</tbody></table>
  <p class="muted" style="margin-top:6px">تقدير يحسبه البرنامج من كل حساب عند استعماله. الرقم الدقيق في Firebase: Firestore Database ← Utilisation.</p>`}
  catch(e){b.innerHTML='<p class="lerr">تعذّر الحساب'+(/PERMISSION/.test(e.message)?': انشر قواعد الحماية الجديدة':'')+'.</p>'}}
+
+/* ---------- topics bank (private to each account; files like event attachments) ---------- */
+const BT=['فرض','اختبار','امتحان رسمي (بكالوريا / شهادة)','موضوع تقويمي','تصحيح نموذجي / سلم التنقيط','وضعية إدماجية','أخرى'];
+const BL=['السنة الأولى ثانوي','السنة الثانية ثانوي','السنة الثالثة ثانوي','السنة الأولى متوسط','السنة الثانية متوسط','السنة الثالثة متوسط','السنة الرابعة متوسط','ابتدائي'];
+let bQ='',bT='',bL='';
+function bankList(){const b=$('#banklist');if(!b)return;const q=bQ.trim();
+ const L=S.bank.filter(x=>(!bT||x.typ===bT)&&(!bL||x.lvl===bL)&&(!q||[x.title,x.typ,x.lvl,x.year,x.notes,x.f&&x.f.name].join(' ').includes(q))).sort((a,b)=>(b.year||'').localeCompare(a.year||'')||(b.at||0)-(a.at||0));
+ b.innerHTML=L.length?`<table class="t stack"><thead><tr><th>الموضوع</th><th>النوع</th><th>المستوى</th><th>السنة</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td data-l="الموضوع"><b>${esc(x.title||'')}</b>${x.notes?`<div class="muted">${esc(x.notes)}</div>`:''}<div class="muted">${esc(x.f?x.f.name+' · '+fsize(x.f.size):'')}</div></td><td data-l="النوع">${esc(x.typ||'')}</td><td data-l="المستوى">${esc(x.lvl||'')}</td><td data-l="السنة">${esc(x.year||'')}</td><td><div class="row">${x.f?`<button class="btn s p" data-a="fopen" data-f="${esc(x.f.id)}">فتح</button>`:''}<button class="btn s d" data-a="bdel" data-id="${esc(x.id)}">حذف</button></div></td></tr>`).join('')}</tbody></table>`:`<div class="empty">${S.bank.length?'لا نتائج.':'لا مواضيع بعد. ارفع أول ملف من النموذج.'}</div>`}
+function rBank(){const tot=S.bank.reduce((a,x)=>a+(x.f&&x.f.size||0),0);
+ $('#v-bank').innerHTML=`<div class="grid2"><div>
+ <h2>بنك المواضيع</h2><p class="muted" style="margin:4px 0 10px">مواضيعك الخاصة بالمادة (${S.bank.length} ملف · ${fsize(tot)}). خاصة بحسابك وحده، ولا يراها غيرك، وتصل إلى أجهزتك الأخرى عبر المزامنة.</p>
+ <div class="row" style="margin-bottom:10px"><input id="bq" placeholder="بحث" value="${esc(bQ)}" style="max-width:200px"><select id="bt" style="max-width:220px"><option value="">كل الأنواع</option>${BT.map(t=>`<option ${bT===t?'selected':''}>${t}</option>`).join('')}</select><select id="bl" style="max-width:200px"><option value="">كل المستويات</option>${[...new Set(BL.concat(S.bank.map(x=>x.lvl).filter(Boolean)))].map(t=>`<option ${bL===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
+ <div id="banklist"></div></div>
+ <div><h3>رفع موضوع</h3><form id="bankf" class="fg" onsubmit="return false" style="margin-top:8px">
+  <label class="f">النوع<select name="typ">${BT.map(t=>`<option>${t}</option>`).join('')}</select></label>
+  <label class="f">المستوى<input name="lvl" list="dlbl" value="${esc(bL)}"></label>${dl('dlbl',BL)}
+  <label class="f">السنة الدراسية<input name="year" value="${esc(schoolYear())}"></label>
+  <label class="f">الملف (حتى 10 ميغا، يمكن اختيار عدة ملفات)<input type="file" name="file" multiple accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.ppt,.pptx,.xls,.xlsx,image/*"></label>
+  <label class="f w">العنوان (يُترك فارغا ليُأخذ اسم الملف)<input name="title"></label><label class="f w">ملاحظة (اختياري)<textarea name="notes" rows="2"></textarea></label></form>
+  <button class="btn p" data-a="badd">رفع</button></div></div>`;
+ $('#bq').oninput=e=>{bQ=e.target.value;bankList()};$('#bt').onchange=e=>{bT=e.target.value;bankList()};$('#bl').onchange=e=>{bL=e.target.value;bankList()};bankList()}
 /* ---------- teachers' accounts & messaging ---------- */
 const MT={visit:{n:'موعد زيارة',c:'#0b5a3a'},call:{n:'استدعاء',c:'#c8102e'},seminar:{n:'ندوة',c:'#a85a14'},report:{n:'تقرير',c:'#1f6f8b'},prog:{n:'البرنامج المنجز',c:'#6b3fa0'},msg:{n:'رسالة',c:'#4a5560'}};
 const toF=o=>{const f={};for(const [k,v] of Object.entries(o)){if(v==null)continue;f[k]=typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?{integerValue:String(Math.round(v))}:{stringValue:String(v)}}return{fields:f}};
@@ -1030,7 +1058,7 @@ const isT=()=>CL.role==='teacher';
 const myUnread=()=>COMM.msgs.filter(m=>!m.read&&(isT()?m.dir==='i2t':m.dir==='t2i'));
 const tName=e=>{const t=COMM.teachers.find(x=>x.id===e);return t?t.n||e:e};
 function tabsHTML(){if(LOCAL&&CL.role==='teacher'){const u=myUnread().length;return `<a href="#teacher" data-v="teacher">رسائل المفتش${u?' ('+u+')':''}</a>`}
- const u=LOCAL&&CL.uid?myUnread().length:0;return '<a href="#home" data-v="home">الرئيسية</a><a href="#agenda" data-v="agenda">المواعيد</a><a href="#docs" data-v="docs">الوثائق</a><a href="#registry" data-v="registry">الأساتذة والمؤسسات</a>'+(LOCAL&&CL.uid?`<a href="#comm" data-v="comm">التواصل${u?' ('+u+')':''}</a><a href="#refs" data-v="refs">المراجع الرسمية</a>`:'')+`<a href="#settings" data-v="settings">الإعدادات${LOCAL&&(CL.admin||CL.sub)&&COMM.reqs&&COMM.reqs.length?' ('+COMM.reqs.length+')':''}</a>`}
+ const u=LOCAL&&CL.uid?myUnread().length:0;return '<a href="#home" data-v="home">الرئيسية</a><a href="#agenda" data-v="agenda">المواعيد</a><a href="#docs" data-v="docs">الوثائق</a><a href="#registry" data-v="registry">الأساتذة والمؤسسات</a><a href="#bank" data-v="bank">بنك المواضيع</a>'+(LOCAL&&CL.uid?`<a href="#comm" data-v="comm">التواصل${u?' ('+u+')':''}</a><a href="#refs" data-v="refs">المراجع الرسمية</a>`:'')+`<a href="#settings" data-v="settings">الإعدادات${LOCAL&&(CL.admin||CL.sub)&&COMM.reqs&&COMM.reqs.length?' ('+COMM.reqs.length+')':''}</a>`}
 let commBusy=false;
 async function commRefresh(){if(!LOCAL||!CL.uid||!CL.cfg||commBusy||!navigator.onLine||lockMode!=='open')return;commBusy=true;
  try{if(isT()){COMM.msgs=CL.insp?await fsQuery('msgs',{insp:CL.insp,teacher:em(CL.email)}):[]}
