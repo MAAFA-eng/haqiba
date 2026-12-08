@@ -10,6 +10,7 @@
 
 
 
+
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Kufi+Arabic:wght@600;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -148,6 +149,7 @@ label.f>input,label.f>select,label.f>textarea{margin-top:3px;color:var(--ink)}
  <section class="view" id="v-settings"></section>
  <section class="view" id="v-comm"></section>
  <section class="view" id="v-teacher"></section>
+ <section class="view" id="v-refs"></section>
 </main>
 <div class="mod" id="mod"><div class="box" id="modbox"></div></div>
 <div class="toast" id="toast"></div>
@@ -479,9 +481,9 @@ const EV2DOC={insp:['tarbawi','bitaqa'],visit:['bitaqa'],train:['tanzim','takwin
 
 /* ---------- router & render ---------- */
 let view='home';
-function go(){const h=location.hash.slice(1);view=['home','agenda','docs','registry','settings','editor','comm','teacher'].includes(h)?h:'home';if(LOCAL&&CL.role==='teacher')view='teacher';else if(view==='teacher'||(view==='comm'&&!LOCAL))view='home';if(view==='editor'&&!ED.tpl)view='docs';render()}
+function go(){const h=location.hash.slice(1);view=['home','agenda','docs','registry','settings','editor','comm','teacher','refs'].includes(h)?h:'home';if(LOCAL&&CL.role==='teacher')view='teacher';else if(view==='teacher'||((view==='comm'||view==='refs')&&!LOCAL))view='home';if(view==='editor'&&!ED.tpl)view='docs';render()}
 window.addEventListener('hashchange',go);
-document.addEventListener('click',e=>{const a=e.target.closest('a[href*="#"]');if(!a)return;const h=(a.getAttribute('href')||'').split('#').pop();if(!['home','agenda','docs','registry','settings','editor','comm','teacher'].includes(h))return;e.preventDefault();if(location.hash!=='#'+h)location.hash=h;else go()},true);
+document.addEventListener('click',e=>{const a=e.target.closest('a[href*="#"]');if(!a)return;const h=(a.getAttribute('href')||'').split('#').pop();if(!['home','agenda','docs','registry','settings','editor','comm','teacher','refs'].includes(h))return;e.preventDefault();if(location.hash!=='#'+h)location.hash=h;else go()},true);
 function render(){
  try{if(S.docs.length){const fk='hqiba-docev:'+(LOCAL&&CL.uid||'x');if(!localStorage.getItem(fk)){localStorage.setItem(fk,'1');S.docs.filter(x=>DOC2EV[x.tpl]&&!S.events.some(e=>e.id==='doc-'+x.id)).forEach(docEvent)}}}catch(x){}
  if(LOCAL&&CL.role==='teacher')view='teacher';else if(view==='teacher')view='home';
@@ -489,7 +491,7 @@ function render(){
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+view));
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view||(view==='editor'&&a.dataset.v==='docs')));
  $('#who').textContent=LOCAL&&CL.role==='teacher'?[CL.tname,'أستاذ(ة)'].filter(Boolean).join(' · '):[P().name,instTitle()].filter(Boolean).join(' · ');
- ({home:rHome,agenda:rAgenda,docs:rDocs,registry:rReg,settings:rSet,editor:rEditor,comm:rComm,teacher:rTeacher})[view]();
+ ({home:rHome,agenda:rAgenda,docs:rDocs,registry:rReg,settings:rSet,editor:rEditor,comm:rComm,teacher:rTeacher,refs:rRefs})[view]();
 }
 const paperIco=c=>`<svg viewBox="0 0 34 42" aria-hidden="true"><path d="M2 2h22l8 8v30H2z" fill="#fff" stroke="${c||'#0b5a3a'}" stroke-width="2"/><path d="M24 2v8h8" fill="none" stroke="${c||'#0b5a3a'}" stroke-width="2"/><path d="M8 16h18M8 21h18M8 26h12M8 31h15" stroke="#9fb0a6" stroke-width="2"/></svg>`;
 function evItem(e,opts={}){const t=ET[e.type]||ET.other,d=pd(e.date);
@@ -746,6 +748,17 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  switch(a){
  case 'close':closeM();break;
  case 'logout':logout();break;
+ case 'refref':await refsLoad();if(CL.admin)usageLoad();toast('تم التحديث');break;
+ case 'refopen':{const m=REFS.list.find(x=>x.id===id);if(!m)break;b.disabled=true;try{let bl=await idbGet('ref-'+m.id);if(!bl){toast('جارٍ جلب الملف…');bl=await chunkDown('/reffiles/',m);await idbPut('ref-'+m.id,bl)}await saveFile(m.name||((m.title||'مرجع')+'.pdf'),bl)}catch(x){toast(/offline|fetch/i.test(String(x.message))?'يلزم الاتصال بالإنترنت لأول فتح لهذا الملف':'تعذّر: '+x.message)}b.disabled=false;break}
+ case 'refadd':{const f=$('#reff');const o=Object.fromEntries(new FormData(f));const fl=f.file.files[0];
+  if(!fl){toast('اختر ملف PDF');break}if(!/pdf$/i.test(fl.type)&&!/\.pdf$/i.test(fl.name)){toast('الملف يجب أن يكون PDF');break}if(fl.size>10*1024*1024){toast('الملف أكبر من 10 ميغا');break}if(!o.title.trim()){toast('اكتب الموضوع');break}
+  b.disabled=true;const id=uid()+uid();try{$('#refprog').textContent='جارٍ الرفع… ('+fsize(fl.size)+')';const n=await chunkUp('/reffiles/',id,fl);
+   const m={t:o.t,num:o.num.trim(),date:o.date,title:o.title.trim(),desc:o.desc.trim(),name:fl.name,size:fl.size,type:'application/pdf',n,at:Date.now()};
+   await fsq('/refs/'+id,{method:'PATCH',body:JSON.stringify(toF(m))});try{await idbPut('ref-'+id,fl)}catch(x){}REFS.list.push(Object.assign({id},m));lsSet('hqiba-refs',REFS);f.reset();$('#refprog').textContent='';toast('رُفع المرجع');refsList();usageLoad()}
+  catch(x){$('#refprog').textContent='';toast('تعذّر الرفع: '+(/PERMISSION/.test(x.message)?'انشر قواعد الحماية الجديدة (المسؤول الرئيسي فقط يرفع)':x.message))}b.disabled=false;break}
+ case 'refdel':{if(!b.dataset.c){b.dataset.c=1;b.textContent='تأكيد الحذف؟';break}const m=REFS.list.find(x=>x.id===id);if(!m)break;
+  try{await fsq('/refs/'+id,{method:'DELETE'});for(let i=0;i<(m.n||1);i++)try{await fsq('/reffiles/'+id+'_'+i,{method:'DELETE'})}catch(x){}try{await idbDel('ref-'+id)}catch(x){}
+   REFS.list=REFS.list.filter(x=>x.id!==id);lsSet('hqiba-refs',REFS);toast('حُذف المرجع');refsList();usageLoad()}catch(x){toast('تعذّر: '+x.message)}break}
  case 'fopen':{const fid=b.dataset.f;const m=(FMETA||[]).find(x=>x.id===fid)||S.events.flatMap(x=>x.files||[]).find(x=>x.id===fid);if(!m)break;b.disabled=true;
   try{let bl=await idbGet(fid);if(!bl){toast('جارٍ جلب الملف من الخادم…');bl=await fileDown(m);await idbPut(fid,bl)}await saveFile(m.name,bl)}catch(x){toast(/offline|fetch/i.test(String(x.message))?'الملف غير موجود على هذا الجهاز، ويلزم الاتصال بالإنترنت لجلبه':'تعذّر فتح الملف: '+x.message)}b.disabled=false;break}
  case 'cref':COMM.at=COMM.at||1;await commRefresh();toast('تم التحديث');break;
@@ -830,7 +843,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 /* ---------- cloud sync (Firebase, optional, standalone only) ---------- */
 const CLOUD_DEFAULT='AIzaSyBW67uPgAIJHxRFM8NcT0PhT4bngE39Ezc|haqibat-almoufattich';
 /* ---------- version & updates ---------- */
-const APP_VERSION='1.6.0';
+const APP_VERSION='1.7.0';
 const UPDATE_URL='https://maafa-eng.github.io/haqiba/'; // رابط الموقع المستضاف (مجلد pwa)، مثال: https://haqiba.netlify.app/
 const vcmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const BKP='<b>قبل التحديث:</b> احفظ نسخة من بياناتك: <button class="btn s" type="button" data-a="backup">حفظ قاعدة البيانات في ملف</button>';
@@ -878,7 +891,7 @@ async function cloudPush(t){for(const key of Object.keys(pend)){const it=localGe
   delete pend[key];lsSet(pendKey(),pend)}}
 let clBusy=false;
 async function cloudSync(pushOnly){if(!CL.uid||!CL.cfg||clBusy||CL.role==='teacher')return;if(!navigator.onLine){setSync('غير متصل بالإنترنت · محفوظ على الجهاز');return}clBusy=true;if(!pushOnly)setSync('جارٍ المزامنة…');
- try{const t=await token();if(!pushOnly)await cloudPull(t);await cloudPush(t);CL.at=Date.now();clSave();fileFlush();const d=new Date();setSync('متزامن ✓ '+pad(d.getHours())+':'+pad(d.getMinutes()))}
+ try{const t=await token();if(!pushOnly)await cloudPull(t);await cloudPush(t);CL.at=Date.now();clSave();fileFlush();usageReport();const d=new Date();setSync('متزامن ✓ '+pad(d.getHours())+':'+pad(d.getMinutes()))}
  catch(e){const m=String(e.message||e);setSync(/^AUTH/.test(m)?'أعد الدخول إلى المزامنة (الإعدادات)':/PERMISSION/.test(m)?'المزامنة مرفوضة: راجع قواعد Firestore':'تعذّرت المزامنة · محفوظ على الجهاز');if(/^AUTH/.test(m)){CL.tok='';clSave()}}
  finally{clBusy=false}}
 window.addEventListener('online',()=>cloudSync());setInterval(()=>{if(document.visibilityState==='visible'&&lockMode==='open')cloudSync()},300000);
@@ -973,6 +986,43 @@ async function fileDown(m){if(!LOCAL||!CL.uid||!CL.cfg)throw new Error('offline'
  return new Blob(parts,{type:m.type||'application/octet-stream'})}
 async function fileDrop(m){try{await idbDel(m.id)}catch(e){}if(!LOCAL||!CL.uid||!CL.cfg)return;lsSet(fpKey(),lsGet(fpKey(),[]).filter(y=>y.id!==m.id));
  try{const n=Math.max(1,Math.ceil((m.size||1)/FCH));for(let i=0;i<n;i++)await fsq('/users/'+CL.uid+'/files/'+m.id+'_'+i,{method:'DELETE'})}catch(e){}}
+
+/* ---------- official references (admin uploads PDF, everyone reads) ---------- */
+const RT=['أمر','مرسوم','قرار','تعليمة','منشور','مذكرة','أخرى'];
+let REFS=lsGet('hqiba-refs',{list:[],at:0}),refQ='',refT='';
+async function chunkUp(base,id,bl){const n=Math.max(1,Math.ceil(bl.size/FCH));for(let i=0;i<n;i++)await fsq(base+id+'_'+i,{method:'PATCH',body:JSON.stringify({fields:{d:{bytesValue:await b64(bl.slice(i*FCH,(i+1)*FCH))},i:{integerValue:String(i)},n:{integerValue:String(n)}}})});return n}
+async function chunkDown(base,m){if(!navigator.onLine)throw new Error('offline');const parts=[];let n=1;
+ for(let i=0;i<n;i++){const d=await fsq(base+m.id+'_'+i);n=+d.fields.n.integerValue;const bin=atob(d.fields.d.bytesValue||'');const u=new Uint8Array(bin.length);for(let j=0;j<bin.length;j++)u[j]=bin.charCodeAt(j);parts.push(u)}
+ return new Blob(parts,{type:m.type||'application/pdf'})}
+async function refsLoad(){if(!LOCAL||!CL.uid||!navigator.onLine)return;try{const r=await fsq('/refs?pageSize=500');REFS={list:(r.documents||[]).map(fromF),at:Date.now()};lsSet('hqiba-refs',REFS);if(view==='refs')refsList()}catch(e){if(view==='refs'&&$('#reflist'))$('#reflist').insertAdjacentHTML('afterbegin','<p class="lerr">تعذّر التحديث من الخادم'+(/PERMISSION/.test(e.message)?': انشر قواعد الحماية الجديدة':'')+'.</p>')}}
+function refsList(){const b=$('#reflist');if(!b)return;const q=refQ.trim();const se=$('#reft');if(se){const cnt=t=>REFS.list.filter(x=>x.t===t).length;se.innerHTML=`<option value="">كل الأنواع (${REFS.list.length})</option>`+RT.map(t=>`<option ${refT===t?'selected':''} value="${t}">${t} (${cnt(t)})</option>`).join('')}
+ const L=REFS.list.filter(x=>(!refT||x.t===refT)&&(!q||[x.title,x.num,x.t,x.desc].join(' ').includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));
+ b.innerHTML=L.length?`<table class="t stack"><thead><tr><th>النوع</th><th>الرقم</th><th>التاريخ</th><th>الموضوع</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td data-l="النوع"><span class="tag" style="background:#0b5a3a">${esc(x.t)}</span></td><td data-l="الرقم">${esc(x.num||'')}</td><td data-l="التاريخ">${esc(x.date?fd(x.date):'')}</td><td data-l="الموضوع"><b>${esc(x.title||'')}</b>${x.desc?`<div class="muted">${esc(x.desc)}</div>`:''}<div class="muted">${esc(x.name||'')} · ${fsize(x.size||0)}</div></td><td><div class="row"><button class="btn s p" data-a="refopen" data-id="${esc(x.id)}">فتح PDF</button>${CL.admin?`<button class="btn s d" data-a="refdel" data-id="${esc(x.id)}">حذف</button>`:''}</div></td></tr>`).join('')}</tbody></table>`:`<div class="empty">${REFS.list.length?'لا نتائج.':'لا مراجع بعد.'+(CL.admin?' أضفها من النموذج.':' يضيفها المسؤول.')}</div>`}
+function rRefs(){const cnt=t=>REFS.list.filter(x=>x.t===t).length;
+ $('#v-refs').innerHTML=`<div class="${CL.admin?'grid2':''}"><div>
+ <div class="row"><h2>المراجع الرسمية</h2><span class="sp"></span><button class="btn s" data-a="refref">تحديث</button></div>
+ <p class="muted" style="margin:4px 0 10px">أوامر، مراسيم، قرارات، تعليمات، مناشير… ${CL.admin?'أنت تضيفها، وتظهر لكل الحسابات للقراءة فقط.':'للقراءة فقط، يضيفها المسؤول.'}</p>
+ <div class="row" style="margin-bottom:10px"><input id="refq" placeholder="بحث بالموضوع أو الرقم" value="${esc(refQ)}" style="max-width:260px"><select id="reft" style="max-width:200px"><option value="">كل الأنواع (${REFS.list.length})</option>${RT.map(t=>`<option ${refT===t?'selected':''} value="${t}">${t} (${cnt(t)})</option>`).join('')}</select></div>
+ <div id="reflist"></div></div>
+ ${CL.admin?`<div><h3>إضافة مرجع (PDF)</h3><form id="reff" class="fg" onsubmit="return false" style="margin-top:8px">
+  <label class="f">النوع<select name="t">${RT.map(t=>`<option>${t}</option>`).join('')}</select></label><label class="f">الرقم<input name="num" placeholder="مثال: 08-04"></label>
+  <label class="f">التاريخ<input type="date" name="date"></label><label class="f">الملف (PDF، حتى 10 ميغا)<input type="file" name="file" accept="application/pdf,.pdf"></label>
+  <label class="f w">الموضوع / العنوان<input name="title"></label><label class="f w">ملاحظة (اختياري)<textarea name="desc" rows="2"></textarea></label></form>
+  <button class="btn p" data-a="refadd">رفع المرجع</button><div id="refprog" class="muted" style="margin-top:6px"></div>
+  <h3 style="margin-top:26px">المساحة المستعملة في Firebase</h3><div id="usebox"><p class="muted">جارٍ الحساب…</p></div></div>`:''}</div>`;
+ $('#refq').oninput=e=>{refQ=e.target.value;refsList()};$('#reft').onchange=e=>{refT=e.target.value;refsList()};refsList();refsLoad();if(CL.admin)usageLoad()}
+/* usage: each account reports its own size; only the main admin reads the totals */
+let usT=0;function usageReport(){if(!LOCAL||!CL.uid||CL.role==='teacher')return;clearTimeout(usT);usT=setTimeout(async()=>{try{const f=S.events.flatMap(e=>e.files||[]).reduce((a,x)=>a+(x.size||0),0);const d=new Blob([JSON.stringify({p:S.profile,t:S.teachers,s:S.schools,e:S.events,d:S.docs})]).size;
+ await fsq('/usage/'+CL.uid,{method:'PATCH',body:JSON.stringify(toF({f,d,e:em(CL.email),n:P().name||'',at:Date.now()}))})}catch(e){}},4000)}
+async function usageLoad(){const b=$('#usebox');if(!b)return;try{const r=await fsq('/usage?pageSize=500');const U=(r.documents||[]).map(fromF);const RB=REFS.list.reduce((a,x)=>a+(x.size||0),0);
+ const tot=U.reduce((a,x)=>a+(x.f||0)+(x.d||0),0)+RB,G=1024*1024*1024,pc=Math.min(100,tot/G*100);
+ b.innerHTML=`<div style="height:14px;background:#e6ece8;border-radius:7px;overflow:hidden"><div style="height:100%;width:${Math.max(.5,pc).toFixed(1)}%;background:${pc>80?'var(--r)':'var(--g)'}"></div></div>
+ <p style="margin:6px 0"><b>${fsize(tot)}</b> من 1 غيغابايت (${pc.toFixed(1)}%) في الخطة المجانية</p>
+ <table class="t stack"><thead><tr><th>الحساب</th><th>البيانات</th><th>الملفات المرفقة</th></tr></thead><tbody>
+ <tr><td data-l="الحساب"><b>المراجع الرسمية</b></td><td data-l="البيانات">—</td><td data-l="الملفات">${fsize(RB)}</td></tr>
+ ${U.sort((a,b)=>((b.f||0)+(b.d||0))-((a.f||0)+(a.d||0))).map(x=>`<tr><td data-l="الحساب">${esc(x.n||'')}<div class="muted" style="direction:ltr;text-align:right">${esc(x.e||'')}</div></td><td data-l="البيانات">${fsize(x.d||0)}</td><td data-l="الملفات">${fsize(x.f||0)}</td></tr>`).join('')}</tbody></table>
+ <p class="muted" style="margin-top:6px">تقدير يحسبه البرنامج من كل حساب عند استعماله. الرقم الدقيق في Firebase: Firestore Database ← Utilisation.</p>`}
+ catch(e){b.innerHTML='<p class="lerr">تعذّر الحساب'+(/PERMISSION/.test(e.message)?': انشر قواعد الحماية الجديدة':'')+'.</p>'}}
 /* ---------- teachers' accounts & messaging ---------- */
 const MT={visit:{n:'موعد زيارة',c:'#0b5a3a'},call:{n:'استدعاء',c:'#c8102e'},seminar:{n:'ندوة',c:'#a85a14'},report:{n:'تقرير',c:'#1f6f8b'},prog:{n:'البرنامج المنجز',c:'#6b3fa0'},msg:{n:'رسالة',c:'#4a5560'}};
 const toF=o=>{const f={};for(const [k,v] of Object.entries(o)){if(v==null)continue;f[k]=typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?{integerValue:String(Math.round(v))}:{stringValue:String(v)}}return{fields:f}};
@@ -987,7 +1037,7 @@ const isT=()=>CL.role==='teacher';
 const myUnread=()=>COMM.msgs.filter(m=>!m.read&&(isT()?m.dir==='i2t':m.dir==='t2i'));
 const tName=e=>{const t=COMM.teachers.find(x=>x.id===e);return t?t.n||e:e};
 function tabsHTML(){if(LOCAL&&CL.role==='teacher'){const u=myUnread().length;return `<a href="#teacher" data-v="teacher">رسائل المفتش${u?' ('+u+')':''}</a>`}
- const u=LOCAL&&CL.uid?myUnread().length:0;return '<a href="#home" data-v="home">الرئيسية</a><a href="#agenda" data-v="agenda">المواعيد</a><a href="#docs" data-v="docs">الوثائق</a><a href="#registry" data-v="registry">الأساتذة والمؤسسات</a>'+(LOCAL&&CL.uid?`<a href="#comm" data-v="comm">التواصل${u?' ('+u+')':''}</a>`:'')+`<a href="#settings" data-v="settings">الإعدادات${LOCAL&&(CL.admin||CL.sub)&&COMM.reqs&&COMM.reqs.length?' ('+COMM.reqs.length+')':''}</a>`}
+ const u=LOCAL&&CL.uid?myUnread().length:0;return '<a href="#home" data-v="home">الرئيسية</a><a href="#agenda" data-v="agenda">المواعيد</a><a href="#docs" data-v="docs">الوثائق</a><a href="#registry" data-v="registry">الأساتذة والمؤسسات</a>'+(LOCAL&&CL.uid?`<a href="#comm" data-v="comm">التواصل${u?' ('+u+')':''}</a><a href="#refs" data-v="refs">المراجع الرسمية</a>`:'')+`<a href="#settings" data-v="settings">الإعدادات${LOCAL&&(CL.admin||CL.sub)&&COMM.reqs&&COMM.reqs.length?' ('+COMM.reqs.length+')':''}</a>`}
 let commBusy=false;
 async function commRefresh(){if(!LOCAL||!CL.uid||!CL.cfg||commBusy||!navigator.onLine||lockMode!=='open')return;commBusy=true;
  try{if(isT()){COMM.msgs=CL.insp?await fsQuery('msgs',{insp:CL.insp,teacher:em(CL.email)}):[]}
